@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // Dark unless you have picked light; set before first paint so there is no flash.
+  (function () {
+    var t = "dark";
+    try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
+    document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
+  })();
+</script>
+<title>朗读本 · Read-aloud notebook</title>
+<style>
+  :root {
+    --paper: #E6EEE9;
+    --sheet: #FAFCFA;
+    --ink: #17302B;
+    --muted: #4A5F59;
+    --grid: #4F9A82;
+    --grid-soft: rgba(79, 154, 130, .42);
+    --grid-wash: rgba(79, 154, 130, .10);
+    --grid-ink: #2B6853;
+    --seal: #C4322A;
+    --seal-deep: #A12720;
+    --line: #B9CBC5;
+    --field: #FFFFFF;
+    --placeholder: #6A8079;
+    --notice-bg: #F7E4E2;
+    --disabled: #96534E;
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2317302B' stroke-width='1.5'/%3E%3C/svg%3E");
+    color-scheme: light;
+    --hanzi: "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "Songti SC", serif;
+    --ui: "Avenir Next", "Avenir", system-ui, sans-serif;
+    --pinyin: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --cell: 54px;
+  }
+  :root[data-theme="dark"] {
+    --paper: #0F1E1A;
+    --sheet: #172B26;
+    --ink: #E4EEE9;
+    --muted: #9DB3AC;
+    --grid: #5BAA90;
+    --grid-soft: rgba(91, 170, 144, .45);
+    --grid-wash: rgba(91, 170, 144, .14);
+    --grid-ink: #7FC8AE;
+    --seal: #CF4338;
+    --seal-deep: #B4352C;
+    --line: #35504A;
+    --field: #1D332E;
+    --placeholder: #7F968F;
+    --notice-bg: #3A1E1C;
+    --disabled: #7A3F3A;
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23E4EEE9' stroke-width='1.5'/%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body {
+    margin: 0;
+    font-family: var(--ui);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 96px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+
+  /* ---- practice-grid cells: the one device everything is built from ---- */
+  .cells { display: flex; flex-wrap: wrap; row-gap: 8px; padding-right: 1.5px; }
+  .cell { display: flex; flex-direction: column; align-items: stretch; margin-right: -1.5px; }
+  .cell .py {
+    height: 19px;
+    font-family: var(--pinyin);
+    font-size: 12.5px;
+    letter-spacing: .01em;
+    text-align: center;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .cell .ch {
+    width: var(--cell);
+    height: var(--cell);
+    display: grid;
+    place-items: center;
+    font-family: var(--hanzi);
+    font-size: calc(var(--cell) * .68);
+    line-height: 1;
+    border: 1.5px solid var(--grid);
+    background:
+      repeating-linear-gradient(to right, var(--grid-soft) 0 4px, transparent 4px 8px) center / 100% 1px no-repeat,
+      repeating-linear-gradient(to bottom, var(--grid-soft) 0 4px, transparent 4px 8px) center / 1px 100% no-repeat,
+      var(--sheet);
+  }
+  .cell.mark .ch { color: var(--muted); }
+  .cell.plain .ch {
+    width: auto;
+    min-width: var(--cell);
+    padding: 0 12px;
+    font-family: var(--ui);
+    font-size: 17px;
+    background: var(--sheet);
+  }
+
+  /* ---- masthead ---- */
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 30px; }
+  header .cells { --cell: 68px; }
+  header .cell .py { font-size: 14px; height: 22px; color: var(--grid-ink); font-weight: 600; }
+  header h1 { margin: 0; font: inherit; }
+  .about { text-align: right; padding-bottom: 4px; }
+  .about strong { display: block; font-size: 17px; font-weight: 600; letter-spacing: .01em; }
+  .about span { display: block; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .theme {
+    margin-top: 10px;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--sheet);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .theme:hover { border-color: var(--grid); }
+
+  /* ---- composer ---- */
+  .composer {
+    background: var(--sheet);
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .composer textarea {
+    display: block;
+    width: 100%;
+    min-height: 132px;
+    padding: 20px 22px 8px;
+    border: 0;
+    resize: vertical;
+    background: transparent;
+    font-family: var(--hanzi);
+    font-size: 30px;
+    line-height: 1.5;
+    outline: none;
+  }
+  .composer textarea::placeholder { color: var(--placeholder); }
+  .composer:focus-within { box-shadow: 0 0 0 3px var(--grid-wash), 0 0 0 1.5px var(--grid) inset; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 12px 14px 12px 22px;
+    border-top: 1px dashed var(--grid-soft);
+  }
+  .field { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .field select {
+    padding: 6px 28px 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--field) var(--arrow) right 10px center no-repeat;
+    appearance: none;
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .field input[type=range] { width: 110px; accent-color: var(--grid); }
+  .field output { font-family: var(--mono); font-size: 12.5px; color: var(--ink); min-width: 34px; }
+  .count { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; }
+  .count.over { color: var(--seal); font-weight: 600; }
+  .speak {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--seal);
+    color: #fff;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background .15s, transform .08s;
+  }
+  .speak:hover { background: var(--seal-deep); }
+  .speak:active { transform: translateY(1px); }
+  .speak[disabled] { background: var(--disabled); cursor: default; }
+  .speak kbd { font-family: var(--mono); font-size: 11px; opacity: .8; font-weight: 400; }
+  .speak.busy kbd { display: none; }
+  .notice {
+    margin: 12px 2px 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--seal);
+    background: var(--notice-bg);
+    border-radius: 0 6px 6px 0;
+    font-size: 14px;
+  }
+  .notice[hidden] { display: none; }
+
+  /* ---- history ---- */
+  .history-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 46px 2px 4px;
+    padding-bottom: 12px;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .history-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .history-head h2 small { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+  .find {
+    width: 270px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--sheet);
+    font-size: 14px;
+  }
+  .find::placeholder { color: var(--muted); }
+  ol { list-style: none; margin: 0; padding: 0; }
+  .entry {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    column-gap: 16px;
+    padding: 22px 2px 20px;
+    border-bottom: 1px dashed var(--grid-soft);
+  }
+  .entry.fresh { animation: arrive .45s ease-out; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(-8px); } }
+  .play {
+    width: 44px;
+    height: 44px;
+    margin-top: 19px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--sheet);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .play:hover { background: var(--ink); color: var(--sheet); }
+  .entry.playing .play { background: var(--ink); color: var(--sheet); }
+  .play svg { width: 14px; height: 14px; fill: currentColor; }
+  .play .pause, .entry.playing .play .go { display: none; }
+  .entry.playing .play .pause { display: block; }
+  .translation { margin: 12px 0 0; max-width: 62ch; font-size: 16px; line-height: 1.45; }
+  .translation.pending { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .translation button {
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--sheet);
+    font-family: var(--ui);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .progress { height: 2px; margin-top: 12px; background: var(--grid-wash); }
+  .progress i { display: block; height: 100%; width: 0; background: var(--seal); }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .meta .actions { margin-left: auto; display: flex; gap: 2px; }
+  .meta button, .meta a {
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    font-family: var(--ui);
+    font-size: 13px;
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .meta button:hover, .meta a:hover { background: var(--grid-wash); }
+  .meta .danger.armed { background: var(--seal); color: #fff; }
+  .empty { padding: 44px 2px; color: var(--muted); font-size: 15px; }
+  .empty b { color: var(--ink); font-weight: 600; }
+  footer { margin-top: 34px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 560px) {
+    :root { --cell: 44px; }
+    main { padding-top: 28px; }
+    header .cells { --cell: 56px; }
+    .about { text-align: left; }
+    .composer textarea { font-size: 26px; }
+    .count { margin-left: 0; }
+    .speak { margin-left: auto; }
+    .entry { grid-template-columns: 40px 1fr; column-gap: 12px; }
+    .play { width: 40px; height: 40px; }
+    .find { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .entry.fresh { animation: none; }
+    .speak, .play { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 class="cells" aria-label="朗读本, lǎng dú běn">
+      <span class="cell"><span class="py">lǎng</span><span class="ch">朗</span></span>
+      <span class="cell"><span class="py">dú</span><span class="ch">读</span></span>
+      <span class="cell"><span class="py">běn</span><span class="ch">本</span></span>
+    </h1>
+    <div class="about">
+      <strong>Read-aloud notebook</strong>
+      <span>Type Chinese, hear it, read the English, keep it.</span>
+      <button class="theme" id="theme" type="button">Light mode</button>
+    </div>
+  </header>
+
+  <form class="composer" id="composer">
+    <textarea id="text" lang="zh" placeholder="你好，很高兴认识你" aria-label="Text to read aloud" autofocus></textarea>
+    <div class="controls">
+      <label class="field">Voice
+        <select id="voice"></select>
+      </label>
+      <label class="field">Speed
+        <input id="speed" type="range" min="0.5" max="1.5" step="0.1" value="1">
+        <output id="speedOut">1.0×</output>
+      </label>
+      <span class="count" id="count">0 / 2000</span>
+      <button class="speak" id="speak" type="submit"><span id="speakLabel">Read aloud</span> <kbd id="hint">⌘↵</kbd></button>
+    </div>
+  </form>
+  <p class="notice" id="notice" role="alert" hidden></p>
+
+  <div class="history-head">
+    <h2>Everything you've typed <small id="total"></small></h2>
+    <input class="find" id="find" type="search" placeholder="Find by characters, pinyin or English" aria-label="Find in history">
+  </div>
+  <ol id="list"></ol>
+  <footer>Saved on this computer in <b>data/history.db</b> and <b>data/audio/</b>. Nothing is sent anywhere.</footer>
+</main>
+
+<script>
+const MAX = 2000;
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+const prefs = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+let entries = [];
+let voices = [];
+let freshId = null;
+let playingId = null;
+const audio = new Audio();
+
+/* ---------- theme ---------- */
+const themeBtn = $("theme");
+function syncTheme() {
+  themeBtn.textContent = document.documentElement.dataset.theme === "dark" ? "Light mode" : "Dark mode";
+}
+themeBtn.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  prefs.set("theme", next);
+  syncTheme();
+});
+syncTheme();
+
+/* ---------- composer ---------- */
+const textEl = $("text"), voiceEl = $("voice"), speedEl = $("speed");
+$("hint").textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘↵" : "Ctrl ↵";
+
+function syncCount() {
+  const n = textEl.value.trim().length;
+  $("count").textContent = `${n} / ${MAX}`;
+  $("count").classList.toggle("over", n > MAX);
+}
+function syncSpeed() { $("speedOut").textContent = Number(speedEl.value).toFixed(1) + "×"; }
+textEl.addEventListener("input", syncCount);
+speedEl.addEventListener("input", () => { syncSpeed(); prefs.set("speed", speedEl.value); });
+voiceEl.addEventListener("change", () => prefs.set("voice", voiceEl.value));
+textEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("composer").requestSubmit(); }
+});
+
+function showNotice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+function setBusy(busy) {
+  $("speak").disabled = busy;
+  $("speak").classList.toggle("busy", busy);
+  $("speakLabel").textContent = busy ? "Generating…" : "Read aloud";
+}
+
+$("composer").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = textEl.value.trim();
+  if (!text) { showNotice("Type something to read aloud first."); textEl.focus(); return; }
+  if (text.length > MAX) { showNotice(`That is ${text.length} characters. Keep it under ${MAX}.`); return; }
+  showNotice("");
+  setBusy(true);
+  try {
+    const res = await fetch("/api/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: voiceEl.value, speed: Number(speedEl.value) }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not generate speech.");
+    entries.unshift(data);
+    freshId = data.id;
+    queueTranslation(data, true);
+    $("find").value = "";
+    textEl.value = "";
+    syncCount();
+    render();
+    play(data.id);
+  } catch (err) {
+    showNotice(err instanceof TypeError
+      ? "Can't reach the notebook server. Start it again with: .venv/bin/python server.py"
+      : err.message);
+  } finally {
+    setBusy(false);
+    textEl.focus();
+  }
+});
+
+/* ---------- playback ---------- */
+function play(id) {
+  const entry = entries.find((x) => x.id === id);
+  if (!entry) return;
+  if (playingId === id && !audio.paused) { audio.pause(); return; }
+  if (playingId !== id) { audio.src = entry.audio; playingId = id; }
+  audio.play().catch(() => {});
+}
+function markPlaying() {
+  document.querySelectorAll(".entry").forEach((li) => {
+    const on = Number(li.dataset.id) === playingId && !audio.paused;
+    li.classList.toggle("playing", on);
+    li.querySelector(".play").setAttribute("aria-label", on ? "Pause" : "Play");
+  });
+}
+function markProgress() {
+  const bar = document.querySelector(`.entry[data-id="${playingId}"] .progress i`);
+  if (bar && audio.duration) bar.style.width = Math.min(100, (audio.currentTime / audio.duration) * 100) + "%";
+  if (!audio.paused) requestAnimationFrame(markProgress);
+}
+audio.addEventListener("play", () => { markPlaying(); markProgress(); });
+audio.addEventListener("pause", markPlaying);
+audio.addEventListener("ended", () => {
+  markPlaying();
+  const bar = document.querySelector(`.entry[data-id="${playingId}"] .progress i`);
+  if (bar) bar.style.width = "0";
+});
+
+/* ---------- history ---------- */
+const plain = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ü/g, "v").toLowerCase();
+function matches(entry, q) {
+  if (!q) return true;
+  const py = entry.cells.map((c) => c.p).join("");
+  const needle = plain(q).replace(/\s+/g, "");
+  return entry.text.toLowerCase().includes(q.toLowerCase())
+    || (entry.translation || "").toLowerCase().includes(q.toLowerCase())
+    || plain(py).includes(needle);
+}
+function when(iso) {
+  const d = new Date(iso), now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (diff === 0) return `Today ${time}`;
+  if (diff === 1) return `Yesterday ${time}`;
+  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) + " " + time;
+}
+function voiceName(id) {
+  const v = voices.find((x) => x.id === id);
+  return v ? `${v.name} ${v.zh}` : id;
+}
+function cellsNode(cells) {
+  const wrap = el("div", "cells");
+  wrap.lang = "zh";
+  for (const c of cells) {
+    const kind = c.p ? "" : (c.c.length > 1 || /[A-Za-z0-9]/.test(c.c) ? " plain" : " mark");
+    const cell = el("span", "cell" + kind);
+    cell.append(el("span", "py", c.p), el("span", "ch", c.c));
+    wrap.append(cell);
+  }
+  return wrap;
+}
+
+/* ---------- translation ---------- */
+// Translations are made one at a time by the local model and saved with the entry.
+const trQueue = [];
+let trBusy = false;
+function queueTranslation(entry, first) {
+  if (!entry.translatable || entry.translation || trQueue.includes(entry)) return;
+  if (first) trQueue.unshift(entry); else trQueue.push(entry);
+  pumpTranslations();
+}
+async function pumpTranslations() {
+  if (trBusy) return;
+  trBusy = true;
+  while (trQueue.length) {
+    const entry = trQueue.shift();
+    if (!entries.includes(entry)) continue;
+    try {
+      const res = await fetch(`/api/translate/${entry.id}`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      entry.translation = data.translation;
+    } catch {
+      entry.trFailed = true;
+    }
+    const node = document.querySelector(`.entry[data-id="${entry.id}"] .translation`);
+    if (node) fillTranslation(node, entry);
+  }
+  trBusy = false;
+}
+function fillTranslation(node, entry) {
+  node.replaceChildren();
+  node.className = "translation";
+  if (entry.translation) { node.textContent = entry.translation; return; }
+  node.classList.add("pending");
+  if (!entry.trFailed) { node.textContent = "Translating…"; return; }
+  const retry = el("button", null, "Try again");
+  retry.type = "button";
+  retry.addEventListener("click", () => {
+    entry.trFailed = false;
+    fillTranslation(node, entry);
+    queueTranslation(entry, true);
+  });
+  node.append("Could not translate this. ", retry);
+}
+
+function render() {
+  const q = $("find").value.trim();
+  const shown = entries.filter((x) => matches(x, q));
+  $("total").textContent = entries.length
+    ? (q ? `${shown.length} of ${entries.length}` : `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`)
+    : "";
+  const list = $("list");
+  list.replaceChildren();
+  if (!shown.length) {
+    const p = el("li", "empty");
+    if (entries.length) p.textContent = `Nothing in your history matches “${q}”.`;
+    else { p.append("Nothing here yet. Type a sentence above and press ", el("b", null, "Read aloud"), "."); }
+    list.append(p);
+    return;
+  }
+  for (const entry of shown) {
+    const li = el("li", "entry" + (entry.id === freshId ? " fresh" : ""));
+    li.dataset.id = entry.id;
+
+    const btn = el("button", "play");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Play");
+    btn.innerHTML = '<svg class="go" viewBox="0 0 14 14"><path d="M3 1.2v11.6L12.5 7z"/></svg><svg class="pause" viewBox="0 0 14 14"><path d="M2.5 1.5h3v11h-3zM8.5 1.5h3v11h-3z"/></svg>';
+    btn.addEventListener("click", () => play(entry.id));
+
+    const body = el("div");
+    const progress = el("div", "progress");
+    progress.append(el("i"));
+
+    const meta = el("div", "meta");
+    meta.append(
+      el("span", null, when(entry.created_at)),
+      el("span", null, voiceName(entry.voice)),
+      el("span", null, `${entry.speed.toFixed(1)}× · ${entry.duration.toFixed(1)}s`),
+    );
+    const actions = el("span", "actions");
+    const reuse = el("button", null, "Edit and re-read");
+    reuse.type = "button";
+    reuse.addEventListener("click", () => {
+      textEl.value = entry.text;
+      if (voices.some((v) => v.id === entry.voice)) voiceEl.value = entry.voice;
+      speedEl.value = entry.speed;
+      syncCount(); syncSpeed();
+      textEl.focus();
+      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
+    const save = el("a", null, "Download");
+    save.href = entry.audio;
+    save.download = `${entry.text.slice(0, 16).replace(/[\\/:*?"<>|\s]+/g, "_")}.wav`;
+    const del = el("button", "danger", "Delete");
+    del.type = "button";
+    let armed = null;
+    del.addEventListener("click", async () => {
+      if (!armed) {
+        del.classList.add("armed");
+        del.textContent = "Delete for good?";
+        armed = setTimeout(() => { armed = null; del.classList.remove("armed"); del.textContent = "Delete"; }, 3000);
+        return;
+      }
+      clearTimeout(armed);
+      const res = await fetch(`/api/history/${entry.id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) { showNotice("Could not delete that entry. Is the server still running?"); return; }
+      if (playingId === entry.id) { audio.pause(); playingId = null; }
+      entries = entries.filter((x) => x.id !== entry.id);
+      render();
+    });
+    actions.append(reuse, save, del);
+    meta.append(actions);
+
+    body.append(cellsNode(entry.cells));
+    if (entry.translatable) {
+      const tr = el("p", "translation");
+      tr.lang = "en";
+      fillTranslation(tr, entry);
+      body.append(tr);
+    }
+    body.append(progress, meta);
+    li.append(btn, body);
+    list.append(li);
+  }
+  freshId = null;
+  markPlaying();
+}
+$("find").addEventListener("input", render);
+
+/* ---------- start ---------- */
+(async function start() {
+  syncSpeed();
+  try {
+    const [v, h] = await Promise.all([fetch("/api/voices"), fetch("/api/history")]);
+    voices = await v.json();
+    entries = await h.json();
+  } catch {
+    showNotice("Can't reach the notebook server. Start it again with: .venv/bin/python server.py");
+  }
+  for (const kind of ["female", "male"]) {
+    const group = document.createElement("optgroup");
+    group.label = kind === "female" ? "Female" : "Male";
+    for (const voice of voices.filter((x) => x.kind === kind)) {
+      const o = el("option", null, `${voice.name} ${voice.zh}`);
+      o.value = voice.id;
+      group.append(o);
+    }
+    voiceEl.append(group);
+  }
+  const savedVoice = prefs.get("voice", "zf_xiaobei");
+  if (voices.some((x) => x.id === savedVoice)) voiceEl.value = savedVoice;
+  speedEl.value = prefs.get("speed", "1");
+  syncSpeed();
+  syncCount();
+  render();
+  entries.forEach((entry) => queueTranslation(entry));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Your personal history and generated audio stay on your machine
+data/
+*.wav
+
+# Tool caches and local settings
+.impeccable/
+.claude/settings.local.json
+.DS_Store
