@@ -5,6 +5,27 @@ pinyin and an English translation, and keep every entry in a searchable history.
 
 Everything runs on your own Mac. No text or audio is sent anywhere.
 
+![The notebook in dark mode: a text box with a Chinese sentence typed in, and below it three history entries shown as practice-grid characters with pinyin and English translations](docs/screenshots/dark.png)
+
+## How it works
+
+1. Type a sentence and press **Read aloud** (or ⌘↵).
+2. The audio plays, and the sentence joins your history as a row of practice-grid cells with pinyin above each character.
+3. About a second later the English translation appears underneath.
+
+Every entry stays in the history until you delete it, with its audio, voice, speed and time.
+
+<table>
+  <tr>
+    <th>Light theme</th>
+    <th>Narrow window</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/light.png" width="520" alt="The same page in the light theme"></td>
+    <td valign="top"><img src="docs/screenshots/phone.png" width="250" alt="The page at phone width, with the controls stacked and the characters wrapping onto more rows"></td>
+  </tr>
+</table>
+
 ## What it does
 
 - Speaks Chinese text with [Kokoro](https://huggingface.co/mlx-community/Kokoro-82M-bf16) (eight Mandarin voices, speed 0.5× to 1.5×).
