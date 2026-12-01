@@ -287,6 +287,92 @@
   .meta .danger.armed { background: var(--seal); color: #fff; }
   .empty { padding: 44px 2px; color: var(--muted); font-size: 15px; }
   .empty b { color: var(--ink); font-weight: 600; }
+  /* ---- section tabs ---- */
+  .views { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1.5px solid var(--ink); }
+  .views button {
+    margin-bottom: -1.5px;
+    padding: 8px 16px;
+    border: 1.5px solid transparent;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: none;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .views button:hover { color: var(--ink); }
+  .views button[aria-current="page"] { color: var(--ink); border-color: var(--ink); background: var(--paper); }
+  section[hidden] { display: none; }
+
+  /* ---- common words ---- */
+  .words-bar { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+  .words-bar .find { flex: 1 1 240px; width: auto; }
+  .levels { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; }
+  .levels button {
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--sheet);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .levels button:hover { border-color: var(--grid); }
+  .levels button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .words-note { margin: 14px 2px 12px; font-size: 14px; color: var(--muted); }
+  .words {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-auto-flow: dense;
+    gap: 10px;
+  }
+  .word {
+    --cell: 38px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-height: 122px;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--sheet);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s;
+  }
+  .word.wide { grid-column: span 2; }
+  .word:hover { border-color: var(--grid); }
+  .word[aria-expanded="true"] { border-color: var(--ink); box-shadow: 0 0 0 .5px var(--ink); }
+  .word.loading { border-color: var(--grid); border-style: dashed; }
+  .word.playing { border-color: var(--seal); box-shadow: 0 0 0 .5px var(--seal); }
+  .word .rank { position: absolute; top: 9px; right: 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .word .wpy { padding-right: 34px; font-family: var(--pinyin); font-size: 14px; color: var(--grid-ink); font-weight: 600; }
+  .word .wen { font-size: 13.5px; line-height: 1.35; }
+  .word-detail {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    column-gap: 14px;
+    padding: 16px 16px 16px 14px;
+    border: 1px solid var(--ink);
+    border-radius: 8px;
+    background: var(--sheet);
+  }
+  .word-detail .play { width: 40px; height: 40px; margin-top: 2px; }
+  .word-detail .play.playing { background: var(--ink); color: var(--sheet); }
+  .word-detail .play.playing .go { display: none; }
+  .word-detail .play.playing .pause { display: block; }
+  .word-detail p { margin: 0; }
+  .word-detail .ex-zh { font-family: var(--hanzi); font-size: 26px; line-height: 1.3; }
+  .word-detail .ex-py { margin-top: 4px; font-family: var(--pinyin); font-size: 14px; color: var(--grid-ink); }
+  .word-detail .ex-en { margin-top: 2px; font-size: 15px; }
+  .word-detail .wnote { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--grid-soft); font-size: 14px; color: var(--muted); max-width: 64ch; }
+  .word-detail .wnote .zh { font-family: var(--hanzi); font-size: 17px; color: var(--ink); }
+  .word-detail .wnote .py { font-family: var(--pinyin); color: var(--grid-ink); }
+
   footer { margin-top: 34px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
   @media (max-width: 560px) {
@@ -300,10 +386,13 @@
     .entry { grid-template-columns: 40px 1fr; column-gap: 12px; }
     .play { width: 40px; height: 40px; }
     .find { width: 100%; }
+    .views button { padding: 8px 12px; }
+    .words { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
+    .word { --cell: 36px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .entry.fresh { animation: none; }
-    .speak, .play { transition: none; }
+    .speak, .play, .word { transition: none; }
   }
 </style>
 </head>
@@ -322,6 +411,12 @@
     </div>
   </header>
 
+  <nav class="views" aria-label="Sections">
+    <button type="button" data-view="notebook" aria-current="page">Notebook</button>
+    <button type="button" data-view="words">1,000 common words</button>
+  </nav>
+
+  <section id="view-notebook">
   <form class="composer" id="composer">
     <textarea id="text" lang="zh" placeholder="你好，很高兴认识你" aria-label="Text to read aloud" autofocus></textarea>
     <div class="controls">
@@ -343,6 +438,23 @@
     <input class="find" id="find" type="search" placeholder="Find by characters, pinyin or English" aria-label="Find in history">
   </div>
   <ol id="list"></ol>
+  </section>
+
+  <section id="view-words" hidden>
+    <div class="words-bar">
+      <input class="find" id="wfind" type="search" placeholder="Find a word by characters, pinyin or English" aria-label="Find a word">
+      <label class="field">Voice
+        <select id="wvoice"></select>
+      </label>
+      <label class="field">Speed
+        <input id="wspeed" type="range" min="0.5" max="1.5" step="0.1" value="1">
+        <output id="wspeedOut">1.0×</output>
+      </label>
+    </div>
+    <div class="levels" id="levels" role="group" aria-label="Words by rank"></div>
+    <p class="words-note" id="wnote" aria-live="polite"></p>
+    <div class="words" id="words"></div>
+  </section>
   <footer>Saved on this computer in <b>data/history.db</b> and <b>data/audio/</b>. Nothing is sent anywhere.</footer>
 </main>
 
@@ -388,10 +500,10 @@ function syncCount() {
   $("count").textContent = `${n} / ${MAX}`;
   $("count").classList.toggle("over", n > MAX);
 }
-function syncSpeed() { $("speedOut").textContent = Number(speedEl.value).toFixed(1) + "×"; }
+function syncSpeed() { $("speedOut").textContent = Number(speedEl.value).toFixed(1) + "×"; mirror(); }
 textEl.addEventListener("input", syncCount);
 speedEl.addEventListener("input", () => { syncSpeed(); prefs.set("speed", speedEl.value); });
-voiceEl.addEventListener("change", () => prefs.set("voice", voiceEl.value));
+voiceEl.addEventListener("change", () => { prefs.set("voice", voiceEl.value); mirror(); });
 textEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("composer").requestSubmit(); }
 });
@@ -438,6 +550,7 @@ $("composer").addEventListener("submit", async (e) => {
 
 /* ---------- playback ---------- */
 function play(id) {
+  wordAudio.pause();
   const entry = entries.find((x) => x.id === id);
   if (!entry) return;
   if (playingId === id && !audio.paused) { audio.pause(); return; }
@@ -628,6 +741,161 @@ function render() {
 }
 $("find").addEventListener("input", render);
 
+/* ---------- common words ---------- */
+// The 1,000 most-used spoken words, in frequency order, with checked pinyin and English.
+let words = null;
+let wLevel = Math.min(10, Math.max(1, Number(prefs.get("wlevel", "1")) || 1));
+let wOpen = null;
+let wordKey = null;
+const wordAudio = new Audio();
+const PLAY_ICON = '<svg class="go" viewBox="0 0 14 14"><path d="M3 1.2v11.6L12.5 7z"/></svg><svg class="pause" viewBox="0 0 14 14"><path d="M2.5 1.5h3v11h-3zM8.5 1.5h3v11h-3z"/></svg>';
+const cleanPy = (s) => s.replace(/·/g, "");
+
+function say(text, key) {
+  audio.pause();
+  if (wordKey === key && !wordAudio.paused) { wordAudio.pause(); return; }
+  wordKey = key;
+  const params = new URLSearchParams({ text, voice: voiceEl.value, speed: Number(speedEl.value).toFixed(1) });
+  wordAudio.src = "/api/say?" + params;
+  markWord("loading");
+  wordAudio.play().catch(() => markWord(""));  // never leave a tile stuck on "loading"
+}
+function markWord(state) {
+  document.querySelectorAll("#words [data-key]").forEach((node) => {
+    const mine = node.dataset.key === wordKey;
+    node.classList.toggle("loading", mine && state === "loading");
+    node.classList.toggle("playing", mine && state === "playing");
+  });
+}
+wordAudio.addEventListener("playing", () => markWord("playing"));
+wordAudio.addEventListener("pause", () => markWord(""));
+wordAudio.addEventListener("ended", () => markWord(""));
+wordAudio.addEventListener("error", () => {
+  markWord("");
+  $("wnote").textContent = "Could not make the audio. Check that the notebook server is still running.";
+});
+
+function rich(text) {
+  // Notes mark Chinese as [汉字|pinyin]; show both, styled.
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const m of text.matchAll(/\[([^|\]]+)\|([^\]]+)\]/g)) {
+    frag.append(text.slice(last, m.index), el("span", "zh", m[1]), " ", el("span", "py", cleanPy(m[2])));
+    last = m.index + m[0].length;
+  }
+  frag.append(text.slice(last));
+  return frag;
+}
+function wordDetail(w) {
+  const box = el("div", "word-detail");
+  const btn = el("button", "play");
+  btn.type = "button";
+  btn.dataset.key = w.id + ":ex";
+  btn.setAttribute("aria-label", "Play the example sentence");
+  btn.innerHTML = PLAY_ICON;
+  btn.addEventListener("click", () => say(w.ex[0], w.id + ":ex"));
+  const body = el("div");
+  const zh = el("p", "ex-zh", w.ex[0]);
+  zh.lang = "zh";
+  body.append(zh, el("p", "ex-py", cleanPy(w.ex[1])), el("p", "ex-en", w.ex[2]));
+  if (w.tts || w.note) {
+    const note = el("p", "wnote");
+    if (w.tts) note.append("Spoken as ", el("span", "zh", w.tts), " so you hear this reading in context. ");
+    if (w.note) note.append(rich(w.note));
+    body.append(note);
+  }
+  box.append(btn, body);
+  return box;
+}
+function openWord(w, tile) {
+  document.querySelector("#words .word-detail")?.remove();
+  document.querySelectorAll('#words .word[aria-expanded="true"]').forEach((n) => n.setAttribute("aria-expanded", "false"));
+  wOpen = w.id;
+  tile.setAttribute("aria-expanded", "true");
+  tile.after(wordDetail(w));
+}
+function wordMatches(w, q) {
+  const needle = plain(q).replace(/[\s·']/g, "");
+  return w.zh.includes(q) || w.en.toLowerCase().includes(q.toLowerCase())
+    || (needle && plain(w.py).replace(/[\s·']/g, "").includes(needle));
+}
+
+function renderWords() {
+  if (!words) return;
+  const q = $("wfind").value.trim();
+  let shown;
+  if (q) {
+    const all = words.filter((w) => wordMatches(w, q));
+    shown = all.slice(0, 200);
+    $("wnote").textContent = !all.length ? `No word matches “${q}”.`
+      : `${all.length} ${all.length === 1 ? "word matches" : "words match"} “${q}”` + (all.length > 200 ? ", first 200 shown." : ".");
+  } else {
+    shown = words.slice((wLevel - 1) * 100, wLevel * 100);
+    $("wnote").textContent = `Words ${(wLevel - 1) * 100 + 1} to ${wLevel * 100}, ordered by how often they are spoken. Click a word to hear it.`;
+  }
+  const levels = $("levels");
+  levels.replaceChildren();
+  for (let L = 1; L <= 10; L++) {
+    const b = el("button", null, `${(L - 1) * 100 + 1}–${L * 100}`);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(!q && L === wLevel));
+    b.addEventListener("click", () => { wLevel = L; prefs.set("wlevel", String(L)); $("wfind").value = ""; wOpen = null; renderWords(); });
+    levels.append(b);
+  }
+  const grid = $("words");
+  grid.replaceChildren();
+  for (const w of shown) {
+    const chars = [...w.zh];
+    const tile = el("button", "word" + (chars.length > 3 ? " wide" : ""));
+    tile.type = "button";
+    tile.dataset.key = w.id;
+    tile.setAttribute("aria-expanded", "false");
+    const cells = el("span", "cells");
+    cells.lang = "zh";
+    for (const ch of chars) { const c = el("span", "cell"); c.append(el("span", "ch", ch)); cells.append(c); }
+    tile.append(el("span", "rank", String(w.rank)), el("span", "wpy", cleanPy(w.py)), cells, el("span", "wen", w.en));
+    tile.addEventListener("click", () => { if (wOpen !== w.id) openWord(w, tile); say(w.tts || w.zh, w.id); });
+    grid.append(tile);
+    if (wOpen === w.id) openWord(w, tile);
+  }
+}
+$("wfind").addEventListener("input", () => { wOpen = null; renderWords(); });
+
+async function loadWords() {
+  if (words) return;
+  $("wnote").textContent = "Loading the word list…";
+  try {
+    const res = await fetch("/words.json");
+    if (!res.ok) throw new Error();
+    words = (await res.json()).map((w, i) => ({ ...w, rank: i + 1 }));
+    renderWords();
+  } catch {
+    $("wnote").textContent = "Could not load the word list. Check that the notebook server is still running.";
+  }
+}
+
+/* ---------- sections ---------- */
+function showView(view) {
+  $("view-notebook").hidden = view !== "notebook";
+  $("view-words").hidden = view !== "words";
+  document.querySelectorAll(".views button").forEach((b) => {
+    if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  prefs.set("view", view);
+  history.replaceState(null, "", view === "words" ? "#words" : location.pathname);
+  if (view === "words") loadWords(); else wordAudio.pause();
+}
+document.querySelectorAll(".views button").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+
+// The words section has its own voice and speed controls; they mirror the notebook's.
+function mirror() {
+  $("wvoice").value = voiceEl.value;
+  $("wspeed").value = speedEl.value;
+  $("wspeedOut").textContent = Number(speedEl.value).toFixed(1) + "×";
+}
+$("wvoice").addEventListener("change", () => { voiceEl.value = $("wvoice").value; prefs.set("voice", voiceEl.value); });
+$("wspeed").addEventListener("input", () => { speedEl.value = $("wspeed").value; prefs.set("speed", speedEl.value); syncSpeed(); });
+
 /* ---------- start ---------- */
 (async function start() {
   syncSpeed();
@@ -648,6 +916,7 @@ $("find").addEventListener("input", render);
     }
     voiceEl.append(group);
   }
+  $("wvoice").innerHTML = voiceEl.innerHTML;
   const savedVoice = prefs.get("voice", "zf_xiaobei");
   if (voices.some((x) => x.id === savedVoice)) voiceEl.value = savedVoice;
   speedEl.value = prefs.get("speed", "1");
@@ -655,6 +924,7 @@ $("find").addEventListener("input", render);
   syncCount();
   render();
   entries.forEach((entry) => queueTranslation(entry));
+  showView(location.hash === "#words" || prefs.get("view", "notebook") === "words" ? "words" : "notebook");
 })();
 </script>
 </body>

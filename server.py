@@ -5,8 +5,10 @@ Run:  .venv/bin/python server.py      then open http://localhost:8765
 Everything stays on this machine:
   data/history.db   every text you have typed, with its translation (SQLite)
   data/audio/*.wav  the generated speech for each entry
+  data/cache/*.wav  speech for the common-words list, made on first click
 """
 
+import hashlib
 import json
 import os
 import re
@@ -18,18 +20,22 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 AUDIO = DATA / "audio"
 DB_PATH = DATA / "history.db"
+CACHE = DATA / "cache"
 INDEX = ROOT / "static" / "index.html"
+WORDS = ROOT / "static" / "words.json"
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("PORT", "8765"))
 MODEL_ID = "mlx-community/Kokoro-82M-bf16"
 TRANSLATOR_ID = "mlx-community/Qwen2.5-3B-Instruct-4bit"
 MAX_CHARS = 2000
+MAX_SAY_CHARS = 200
 
 VOICES = [
     {"id": "zf_xiaobei", "name": "Xiaobei", "zh": "晓蓓", "kind": "female"},
@@ -60,6 +66,7 @@ if _cached(MODEL_ID) and _cached(TRANSLATOR_ID):
 
 DATA.mkdir(exist_ok=True)
 AUDIO.mkdir(exist_ok=True)
+CACHE.mkdir(exist_ok=True)
 _db_lock = threading.Lock()
 _db = sqlite3.connect(DB_PATH, check_same_thread=False)
 _db.row_factory = sqlite3.Row
@@ -159,6 +166,20 @@ def _synthesize(text: str, voice: str, speed: float, out: Path) -> float:
         w.writeframes(pcm.tobytes())
     tmp.replace(out)
     return len(pcm) / rate
+
+
+def _synthesize_once(text: str, voice: str, speed: float, out: Path):
+    if not out.is_file():  # an earlier queued request may have made it already
+        _synthesize(text, voice, speed, out)
+
+
+def say_cached(text: str, voice: str, speed: float) -> Path:
+    """Speech for a short text that is not part of the history, cached on disk."""
+    key = hashlib.sha1(f"{voice}|{speed:.1f}|{text}".encode()).hexdigest()
+    out = CACHE / f"{key}.wav"
+    if not out.is_file():
+        _worker.submit(_synthesize_once, text, voice, speed, out).result()
+    return out
 
 
 def speak(text: str, voice: str, speed: float):
@@ -272,6 +293,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/voices":
             return self._json(200, VOICES)
+        if path == "/words.json":
+            return self._send(200, WORDS.read_bytes(), "application/json; charset=utf-8")
+        if path == "/api/say":
+            return self._say()
         if path == "/api/history":
             with _db_lock:
                 rows = _db.execute("SELECT * FROM entries WHERE duration > 0 ORDER BY id DESC").fetchall()
@@ -282,6 +307,25 @@ class Handler(BaseHTTPRequestHandler):
         self._error(404, "Not found.")
 
     do_HEAD = do_GET
+
+    def _say(self):
+        query = parse_qs(urlsplit(self.path).query)
+        text = query.get("text", [""])[0].strip()
+        voice = query.get("voice", ["zf_xiaobei"])[0]
+        try:
+            speed = round(min(1.5, max(0.5, float(query.get("speed", ["1"])[0]))), 1)
+        except ValueError:
+            speed = 1.0
+        if not text or len(text) > MAX_SAY_CHARS:
+            return self._error(400, f"Give between 1 and {MAX_SAY_CHARS} characters to say.")
+        if voice not in VOICE_IDS:
+            return self._error(400, f"Unknown voice “{voice}”.")
+        try:
+            file = say_cached(text, voice, speed)
+        except Exception as exc:
+            sys.stderr.write(f"say failed: {exc!r}\n")
+            return self._error(500, f"Could not generate speech: {exc}")
+        self._audio(file)
 
     def _audio(self, file: Path):
         if not file.is_file():
