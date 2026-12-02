@@ -1,15 +1,19 @@
 # 念念 · Niànniàn
 
-念 (niàn) means to read aloud, and to keep in mind. Niànniàn is a local web page for practising Mandarin. Type Chinese, hear it spoken, see the
-pinyin and an English translation, and keep every entry in a searchable history.
-A second tab holds the 1,000 most-used spoken words, each one click away from its
-sound, meaning and an example sentence.
+**[Homepage](https://imransefat.github.io/read-aloud-notebook/)** · [Setup](#setup) · [Troubleshooting](#troubleshooting) · [Local API](#local-api) · [MIT licence](LICENSE)
+
+念 (niàn) means to read aloud, and to keep in mind. Niànniàn is a local web page
+for practising Mandarin. Type Chinese, hear it spoken, see the pinyin and an
+English translation, and keep every entry in a searchable history. A second tab
+holds the 1,000 most-used spoken words, each one click away from its sound,
+meaning and an example sentence.
 
 Everything runs on your own Mac. Speech and translation run on its GPU, and no
 text or audio is sent anywhere.
 
-For a tour with diagrams and measured charts, open [`docs/index.html`](docs/index.html)
-in a browser. It works straight from the file, with no server needed.
+The [homepage](https://imransefat.github.io/read-aloud-notebook/) walks through how it works, with animated diagrams and
+charts measured on a real Mac. It is `docs/index.html` in this repo and also
+works opened straight from the file.
 
 ![The notebook in dark mode: a text box with a Chinese sentence typed in, and below it three history entries shown as practice-grid characters with pinyin and English translations](docs/screenshots/dark.png)
 
@@ -27,6 +31,8 @@ in a browser. It works straight from the file, with no server needed.
 - [Local API](#local-api)
 - [Known limits](#known-limits)
 - [Layout](#layout)
+- [Contributing](#contributing)
+- [Licence and credits](#licence-and-credits)
 
 ## How it works
 
@@ -59,8 +65,8 @@ The **1,000 common words** tab lists the words people say most, in frequency ord
 - A few characters with more than one reading (好, 都, 还, 得 and others) are spoken inside a short phrase so you hear the reading the list means.
 - Word audio uses the voice and speed you pick, is made on first click, and is cached in `data/cache/`. Clicking words does not add to your history.
 
-The list lives in `static/words.json`. It comes from the 开口说 plan in the private
-`better-than-yesterday` repo (`plans/ni-hao/js/words.js`); copy it across again if that list changes.
+The list lives in `static/words.json`. It is copied from the author's 开口说 study plan, so
+edit it there and copy it across again rather than changing it here.
 
 ### What it does
 
@@ -236,3 +242,44 @@ Voices: `zf_xiaobei`, `zf_xiaoni`, `zf_xiaoxiao`, `zf_xiaoyi`, `zm_yunjian`, `zm
 - `docs/data.js`, `docs/media/`: measurements and the demo clip the homepage uses.
 - `docs/fonts/`: a subset of [LXGW WenKai](https://github.com/lxgw/LxgwWenKai) for the homepage, under the SIL Open Font License (`OFL.txt`).
 - `docs/screenshots/`: the screenshots in this README and on the homepage.
+- `docs/social.png`: the preview image shown when the homepage link is shared.
+- `PRODUCT.md`: product context used for design work.
+- `LICENSE`: MIT, for the code and content in this repo.
+
+## Contributing
+
+Bug reports, bad translations and pull requests are welcome. Open an
+[issue](https://github.com/ImranSefat/read-aloud-notebook/issues) with the text
+you typed, the voice and what you expected.
+
+- The app is two files: `server.py` (standard library plus MLX) and
+  `static/index.html` (styles and script inline). There is no build step.
+- After changing anything in the speech or translation path, run
+  `.venv/bin/python scripts/benchmark.py` with the server stopped. It refreshes
+  the numbers in this README's [speed table](#how-fast-it-is) (copy them across)
+  and on the homepage (automatic).
+- Keep the server bound to `127.0.0.1`. It has no login.
+
+## Licence and credits
+
+The code and content in this repository are under the [MIT licence](LICENSE).
+
+The app downloads two models on first start. They are not part of this repo and
+keep their own licences:
+
+| Model | Used for | Licence |
+| --- | --- | --- |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) ([MLX conversion](https://huggingface.co/mlx-community/Kokoro-82M-bf16)) | Speech | Apache-2.0 |
+| [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct) ([MLX 4-bit](https://huggingface.co/mlx-community/Qwen2.5-3B-Instruct-4bit)) | Translation | [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE), non-commercial |
+
+If you want to use Niànniàn commercially, swap the translator for a model whose
+licence allows it. For example, Qwen2.5-1.5B-Instruct and Qwen2.5-7B-Instruct are
+Apache-2.0 and have MLX 4-bit builds (`mlx-community/Qwen2.5-1.5B-Instruct-4bit`,
+`mlx-community/Qwen2.5-7B-Instruct-4bit`). Change `TRANSLATOR_ID` in `server.py`.
+Neither has been tested with this app.
+
+Built with [MLX](https://github.com/ml-explore/mlx), [mlx-audio](https://github.com/Blaizzy/mlx-audio)
+and [mlx-lm](https://github.com/ml-explore/mlx-lm) (MIT), and [misaki](https://github.com/hexgrad/misaki)
+(Apache-2.0) for Chinese text-to-phonemes. The homepage sets its characters in a
+subset of [LXGW WenKai](https://github.com/lxgw/LxgwWenKai), under the SIL Open
+Font License ([`docs/fonts/OFL.txt`](docs/fonts/OFL.txt)).

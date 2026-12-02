@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Inferred from the README, `server.py` and `static/index.html` on 2026-12-02. The owner delegated these decisions ("this is your project") instead of an interview, so treat anything not in the code as an assumption to confirm.
+> Product context for design work on this repo, read by the Impeccable design tooling. Written from the README and code on 2026-12-02; the name and dark-mode direction were confirmed by the owner.
 
 ## Platform
 
