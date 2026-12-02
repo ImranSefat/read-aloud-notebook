@@ -1,6 +1,6 @@
-# 朗读本 · Read-aloud notebook
+# 念念 · Niànniàn
 
-A local web page for practising Mandarin. Type Chinese, hear it spoken, see the
+念 (niàn) means to read aloud, and to keep in mind. Niànniàn is a local web page for practising Mandarin. Type Chinese, hear it spoken, see the
 pinyin and an English translation, and keep every entry in a searchable history.
 A second tab holds the 1,000 most-used spoken words, each one click away from its
 sound, meaning and an example sentence.

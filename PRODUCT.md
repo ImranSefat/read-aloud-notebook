@@ -26,14 +26,14 @@ Started with `start.command` or `.venv/bin/python server.py`, then used in a bro
 
 ## Capabilities and Constraints
 
-- Apple Silicon only (MLX). Python 3.12 tested. About 2.5 GB of models, downloaded on first run.
+- Apple Silicon only (MLX). Python 3.12 tested. 2.1 GB of models, downloaded on first run.
 - Eight Mandarin voices, speed 0.5× to 1.5×. Pinyin is the dictionary reading per character, without tone sandhi.
 - Translations are good for everyday sentences, unreliable for idioms and literary text.
 - Listens on 127.0.0.1 only, no login.
 
 ## Brand Commitments
 
-- Name: 朗读本 (lǎng dú běn), "Read-aloud notebook".
+- Name: 念念 (Niànniàn), chosen by the owner on 2026-12-02 to replace 朗读本 "Read-aloud notebook". 念 means both "read aloud" and "keep in mind", the app's two jobs. The repo keeps the name read-aloud-notebook.
 - Voice: plain, short sentences, second person ("Type Chinese, hear it, read the English, keep it.").
 - The practice-grid cell (田字格) with pinyin above is the device the whole interface is built from.
 

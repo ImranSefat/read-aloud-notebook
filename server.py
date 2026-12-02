@@ -1,4 +1,4 @@
-"""Local read-aloud notebook: type Chinese, hear it, see it in English, keep every entry.
+"""念念 Niànniàn, a local read-aloud notebook: type Chinese, hear it, see it in English, keep every entry.
 
 Run:  .venv/bin/python server.py      then open http://localhost:8765
 
@@ -410,7 +410,7 @@ def main():
     _worker.submit(_load_model)  # warm both models so the first click is fast
     _worker.submit(_load_translator)
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"Read-aloud notebook running at http://localhost:{PORT}  (Ctrl+C to stop)", flush=True)
+    print(f"念念 Niànniàn running at http://localhost:{PORT}  (Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
