@@ -1,0 +1,1476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>朗读本 · Read-aloud notebook</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1.5' y='1.5' width='29' height='29' fill='%23FAFCFA' stroke='%234F9A82' stroke-width='3'/%3E%3Cpath d='M16 4v24M4 16h24' stroke='%234F9A82' stroke-width='1.5' stroke-dasharray='3 3'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23C4322A'/%3E%3C/svg%3E">
+<meta name="description" content="A read-aloud notebook for learning Mandarin. Type Chinese, hear it, see the pinyin and English, keep every entry. Speech and translation run on your Mac's GPU.">
+<script>
+  // Theme before first paint: your choice, else the system's.
+  (function () {
+    var d = document.documentElement, t = null;
+    try { t = localStorage.getItem("rab-theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    d.dataset.theme = t;
+    d.classList.add("js");
+  })();
+</script>
+<style>
+  @font-face {
+    font-family: "LXGW WenKai";
+    src: local("LXGW WenKai"), url("fonts/lxgw-wenkai-regular.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "LXGW WenKai";
+    src: local("LXGW WenKai Medium"), url("fonts/lxgw-wenkai-medium.woff2") format("woff2");
+    font-weight: 500 700;
+    font-display: swap;
+  }
+
+  :root {
+    --paper: #E6EEE9;
+    --sheet: #FAFCFA;
+    --ink: #17302B;
+    --muted: #4A5F59;
+    --grid: #4F9A82;
+    --grid-soft: rgba(79, 154, 130, .42);
+    --grid-wash: rgba(79, 154, 130, .10);
+    --grid-ink: #2B6853;
+    --seal: #C4322A;
+    --seal-deep: #A12720;
+    --line: #B9CBC5;
+    --rule: rgba(79, 154, 130, .22);
+    --template: #659A87;
+    --wave: #7F948E;
+    /* chart series, validated for colour-blind separation on --sheet */
+    /* chart marks use the app's own colours: jade for context, seal red only for the measure being introduced, ink for the rest */
+    --c1: var(--grid);
+    --c2: var(--seal);
+    --c3: var(--ink);
+    --hanzi: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif;
+    --display: "LXGW WenKai", "Avenir Next", "Avenir", system-ui, sans-serif;
+    --ui: "Avenir Next", "Avenir", "Segoe UI", system-ui, sans-serif;
+    --pinyin: ui-rounded, "SF Pro Rounded", "Avenir Next", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --wrap: 1200px;
+    --gut: 24px;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --paper: #0B0C0C;
+    --sheet: #151717;
+    --ink: #ECEFEE;
+    --muted: #A0A7A5;
+    --grid: #5BAA90;
+    --grid-soft: rgba(91, 170, 144, .45);
+    --grid-wash: rgba(91, 170, 144, .14);
+    --grid-ink: #7FC8AE;
+    --seal: #CF4338;
+    --seal-deep: #B4352C;
+    --line: #3F4544;
+    --rule: rgba(91, 170, 144, .2);
+    --template: #4C8573;
+    --wave: #6E7674;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { background: var(--paper); scroll-behavior: smooth; scroll-padding-top: 96px; scrollbar-color: var(--line) var(--paper); }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.55 var(--ui);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--seal); color: #fff; }
+  a { color: inherit; text-decoration-color: var(--grid); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--seal); }
+  :focus-visible { outline: 2px solid var(--seal); outline-offset: 3px; border-radius: 3px; }
+  button { font: inherit; color: inherit; }
+  code, kbd, samp { font-family: var(--mono); font-size: .9em; }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: calc(var(--wrap) + 2 * var(--gut)); margin: 0 auto; padding: 0 var(--gut); }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---- the practice-grid cell, the one device the page is built from ---- */
+  .cells { display: flex; flex-wrap: wrap; row-gap: 8px; padding-right: 1.5px; }
+  .cell { --cell: 54px; display: flex; flex-direction: column; align-items: stretch; margin-right: -1.5px; }
+  .cell .py {
+    height: 1.5em;
+    font-family: var(--pinyin);
+    font-size: calc(var(--cell) * .23);
+    text-align: center;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .cell .ch {
+    width: var(--cell);
+    height: var(--cell);
+    display: grid;
+    place-items: center;
+    font-family: var(--hanzi);
+    font-size: calc(var(--cell) * .68);
+    line-height: 1;
+    border: 1.5px solid var(--grid);
+    background:
+      repeating-linear-gradient(to right, var(--grid-soft) 0 4px, transparent 4px 8px) center / 100% 1px no-repeat,
+      repeating-linear-gradient(to bottom, var(--grid-soft) 0 4px, transparent 4px 8px) center / 1px 100% no-repeat,
+      var(--sheet);
+  }
+  .cell.mark .ch { color: var(--muted); }
+
+  /* ---- top bar with the stroke strip ---- */
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--paper);
+    border-bottom: 1px solid transparent;
+    transition: border-color .3s;
+  }
+  .bar.scrolled { border-bottom-color: var(--line); }
+  .bar .wrap { display: flex; align-items: center; gap: 24px; height: 76px; }
+  .mast { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .mast .cells { --c: 32px; row-gap: 0; }
+  .mast .cell { --cell: var(--c); }
+  .mast .cell .ch { font-size: 22px; }
+  .mast b { font-weight: 600; font-size: 15px; letter-spacing: .01em; }
+  .strokes { display: flex; gap: 6px; margin: 0 auto; }
+  .strokes a { display: flex; align-items: center; gap: 7px; padding: 4px 8px 4px 4px; border-radius: 6px; text-decoration: none; color: var(--muted); }
+  .strokes a:hover { background: var(--grid-wash); color: var(--ink); }
+  .strokes .cell { --cell: 30px; }
+  .strokes .ch { font-size: 21px; color: var(--template); transition: color .5s, border-color .5s; }
+  .strokes small { font-size: 13px; }
+  .strokes a.done .ch { color: var(--ink); }
+  .strokes a.now .ch { color: var(--seal); border-color: var(--seal); }
+  .strokes a.now { color: var(--ink); }
+  .bar-act { display: flex; align-items: center; gap: 8px; }
+  .chip {
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--sheet);
+    font-size: 13.5px;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip:hover { border-color: var(--grid); }
+
+  /* ---- hero ---- */
+  .hero { padding: 40px 0 112px; }
+  .line {
+    --cell: clamp(40px, calc((min(100vw, 1248px) - 48px) / 18.6), 64px);
+    margin: 0;
+    padding: 26px 0 0;
+  }
+  .line .cell { --cell: inherit; }
+  .line .cell .py { font-size: max(12px, calc(var(--cell) * .22)); }
+  .js .line .cell .ch { clip-path: inset(0 100% 0 0); color: var(--seal); }
+  .js .line .cell .py { opacity: 0; color: var(--seal); }
+  .js .line .cell.w .ch { clip-path: inset(0); transition: clip-path .34s cubic-bezier(.2, .7, .1, 1); }
+  .js .line .cell.w .py { opacity: 1; transition: opacity .3s; }
+  .js .line .cell.set .ch { color: var(--ink); transition: clip-path .34s cubic-bezier(.2, .7, .1, 1), color .9s ease; }
+  .js .line .cell.set .py { color: var(--muted); transition: opacity .3s, color .9s; }
+  .js .line .cell.mark.set .ch { color: var(--muted); }
+  .line .cell.say .ch { color: var(--seal) !important; transition: color .08s !important; }
+  .line .cell.say .py { color: var(--seal) !important; }
+
+  .audio { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
+  .play {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--sheet);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .play:hover, .play.playing { background: var(--ink); color: var(--sheet); }
+  .play svg { width: 16px; height: 16px; fill: currentColor; }
+  .play .pause, .play.playing .go { display: none; }
+  .play.playing .pause { display: block; }
+  .wave { position: relative; flex: 1; height: 56px; }
+  .wave svg { position: absolute; inset: 0; transform: scaleY(0); transform-origin: center; }
+  .wave.in svg { transform: none; transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+  .wave .base path { stroke: var(--seal); transition: stroke 1s ease .5s; }
+  .wave.in.settled .base path { stroke: var(--wave); }
+  .wave .played { position: absolute; inset: 0 auto 0 0; width: 0; overflow: hidden; }
+  .wave .played svg { width: var(--w); }
+  .wave .played path { stroke: var(--seal); }
+  .clock { flex: none; font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .english { min-height: 1.4em; margin: 18px 0 0; font-size: clamp(19px, 2vw, 24px); line-height: 1.35; }
+  .tok { white-space: pre-wrap; }
+  .js .tok { opacity: 0; color: var(--seal); }
+  .js .tok.on { opacity: 1; transition: opacity .25s; }
+  .js .tok.set { color: var(--ink); transition: opacity .25s, color .9s; }
+  .line figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .line figcaption b { font-family: var(--mono); font-size: 13px; color: var(--ink); font-weight: 500; }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 13fr) minmax(0, 11fr);
+    grid-template-areas: "h h" "lede run";
+    gap: 28px 64px;
+    align-items: start;
+    margin-top: 72px;
+    padding-top: 40px;
+    border-top: 1.5px solid var(--ink);
+  }
+  .hero-grid h1 { grid-area: h; }
+  .hero-grid .lede { grid-area: lede; margin-top: 4px; }
+  .hero-grid .run { grid-area: run; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 500; text-wrap: balance; }
+  h1 { margin: 0; font-size: clamp(40px, 4.6vw, 62px); line-height: 1.06; letter-spacing: -.01em; }
+  .lede { max-width: 58ch; margin: 22px 0 0; font-size: 18px; line-height: 1.6; color: var(--ink); }
+  .lede [lang="zh"] { font-family: var(--hanzi); font-size: 1.1em; }
+  .run h2 { margin: 0 0 14px; font-size: 26px; line-height: 1.2; }
+  .cmd { border: 1.5px solid var(--ink); border-radius: 10px; background: var(--sheet); overflow: hidden; }
+  .cmd-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 18px; border-bottom: 1px dashed var(--grid-soft); font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .cmd pre { margin: 0; padding: 16px 18px 18px; overflow-x: auto; font-size: 13px; line-height: 1.8; tab-size: 2; }
+  .cmd pre code { font-size: inherit; }
+  .cmd pre .p { color: var(--grid); user-select: none; }
+  .cmd .copy {
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--seal);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cmd .copy:hover { background: var(--seal-deep); }
+  .run-note { margin: 14px 2px 0; font-size: 14.5px; color: var(--muted); }
+  .run-note b { color: var(--ink); font-weight: 600; }
+
+  /* ---- stroke sections ---- */
+  .sec { padding: 120px 0; border-top: 1px dashed var(--grid-soft); }
+  .sec-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; max-width: 900px; }
+  .sec-mark .cell { --cell: 84px; }
+  .sec-mark .ch { color: var(--template); transition: color .6s, border-color .6s; }
+  .sec.now .sec-mark .ch { color: var(--seal); border-color: var(--seal); }
+  .sec.done .sec-mark .ch { color: var(--ink); }
+  h2 { margin: 0; font-size: clamp(32px, 3.6vw, 46px); line-height: 1.1; letter-spacing: -.005em; }
+  .sec-head p, .prose p { max-width: 64ch; margin: 16px 0 0; font-size: 17px; line-height: 1.65; }
+  .prose p:first-child { margin-top: 0; }
+  .num { font-family: var(--mono); font-size: .92em; font-variant-numeric: tabular-nums; }
+  [lang="zh"] { font-family: var(--hanzi); }
+  .ph-inline { font-family: var(--mono); font-size: .9em; color: var(--grid-ink); }
+  h3 { margin: 0; font-size: 24px; line-height: 1.2; }
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px 64px; align-items: start; margin-top: 64px; }
+  .split.rev { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+
+  /* pinyin and phonemes */
+  .g2p { display: flex; flex-wrap: wrap; gap: 26px 14px; margin: 64px 0 0; padding: 0; list-style: none; }
+  .g2p .w { display: flex; flex-direction: column; align-items: flex-start; }
+  .g2p .cell { --cell: clamp(40px, 4.4vw, 56px); }
+  .g2p .brace { display: block; align-self: stretch; height: 9px; margin-top: 8px; border: 2px solid var(--ink); border-top: 0; border-radius: 0 0 4px 4px; }
+  .g2p .ph { margin-top: 8px; font-family: var(--mono); font-size: 14px; color: var(--grid-ink); white-space: nowrap; }
+  .g2p .punct .brace, .g2p .punct .ph { visibility: hidden; }
+  .js .g2p .brace { transform: scaleX(0); transform-origin: left; border-color: var(--seal); }
+  .js .g2p .ph { opacity: 0; color: var(--seal); }
+  .js .g2p .w.in .brace { transform: none; transition: transform .35s cubic-bezier(.2, .7, .1, 1), border-color .9s ease .5s; }
+  .js .g2p .w.in .ph { opacity: 1; transition: opacity .3s .15s, color .9s ease .6s; }
+  .js .g2p .w.in.set .brace { border-color: var(--ink); }
+  .js .g2p .w.in.set .ph { color: var(--grid-ink); }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 36px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .legend-row b { margin-right: 6px; font-family: var(--mono); font-size: 16px; color: var(--ink); }
+  .note { max-width: 70ch; margin: 28px 0 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); font-size: 15.5px; }
+  .note [lang="zh"] { font-size: 1.12em; }
+
+  /* the voice pipeline */
+  .pipe { position: relative; display: grid; gap: 22px; margin: 0; padding: 0 0 0 42px; list-style: none; }
+  .pipe::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: 6px; width: 6px; border-radius: 3px; background: var(--ink); }
+  .pipe::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--sheet);
+    border: 3px solid var(--ink);
+    opacity: 0;
+  }
+  .pipe.run::after { animation: travel 2.4s cubic-bezier(.45, 0, .2, 1) both; }
+  @keyframes travel { 0% { top: 1px; opacity: 1; } 92% { opacity: 1; } 100% { top: calc(100% - 17px); opacity: 0; } }
+  .pipe li { position: relative; font-size: 15px; line-height: 1.5; color: var(--muted); }
+  .pipe li::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: -40px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--sheet);
+    border: 3px solid var(--ink);
+    transition: background .3s;
+  }
+  .pipe li.lit::before { background: var(--seal); border-color: var(--seal); }
+  .pipe li.lit.set::before { background: var(--ink); border-color: var(--ink); transition: background .9s, border-color .9s; }
+  .pipe li b { display: block; margin-bottom: 2px; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .burst { position: relative; height: 72px; margin-top: 34px; }
+  .burst svg { position: absolute; inset: 0; }
+  .js .burst path { transform: scaleY(.04); transform-origin: center; transform-box: fill-box; }
+  .js .burst.in path { transform: none; stroke: var(--wave); transition: transform .55s cubic-bezier(.2, .9, .2, 1), stroke 1s ease .9s; }
+  .burst path { stroke: var(--seal); }
+  .burst-cap { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* charts */
+  .chart { margin: 0; padding: 22px 22px 16px; border: 1px solid var(--grid-soft); border-radius: 2px; background: transparent; }
+  .chart + .chart { margin-top: 24px; }
+  .chart h3, .chart .t { margin: 0; font-family: var(--ui); font-size: 16px; font-weight: 600; letter-spacing: 0; }
+  .chart .sub { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+  .chart .key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+  .chart .key li { display: flex; align-items: center; gap: 7px; }
+  .chart .key i { width: 12px; height: 12px; border-radius: 2px; }
+  .chart .key i.ln { height: 2px; border-radius: 1px; }
+  .plot { position: relative; margin-top: 12px; min-height: 40px; }
+  .plot svg { display: block; overflow: visible; }
+  .plot text { font-family: var(--ui); font-size: 12.5px; fill: var(--muted); }
+  .plot .tk { font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .plot .lab { fill: var(--ink); font-size: 13px; }
+  .plot .dl { fill: var(--ink); font-family: var(--mono); font-size: 12px; }
+  .plot .gr { stroke: var(--rule); stroke-width: 1; }
+  .plot .ax { stroke: var(--grid); stroke-width: 1; }
+  .plot .hit { fill: transparent; cursor: default; outline: none; }
+  .plot .hit:hover, .plot .hit:focus-visible { fill: var(--grid-wash); }
+  .f1 { fill: var(--c1); } .f2 { fill: var(--c2); } .f3 { fill: var(--c3); }
+  .s1 { stroke: var(--c1); } .s2 { stroke: var(--c2); } .s3 { stroke: var(--c3); }
+  .k1 { background: var(--c1); } .k2 { background: var(--c2); } .k3 { background: var(--c3); }
+  .ghost { opacity: .38; }
+  .ring { stroke: var(--paper); stroke-width: 2; }
+  details.nums { margin-top: 12px; font-size: 13.5px; }
+  details.nums summary { width: max-content; color: var(--muted); cursor: pointer; }
+  details.nums summary:hover { color: var(--ink); }
+  details.nums table { width: 100%; margin-top: 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  details.nums th, details.nums td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); text-align: left; }
+  details.nums td + td, details.nums th + th { text-align: right; font-family: var(--mono); font-size: 12.5px; }
+  .tip {
+    position: fixed;
+    z-index: 50;
+    max-width: 260px;
+    padding: 8px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--sheet);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .16);
+    font-size: 13px;
+    line-height: 1.4;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .12s;
+  }
+  .tip.on { opacity: 1; }
+  .tip strong { display: block; font-family: var(--mono); font-size: 14px; font-weight: 600; }
+  .tip span { display: block; color: var(--muted); }
+
+  /* token-by-token decoding */
+  .decode { padding: 22px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--sheet); }
+  .dec-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .dec-row + .dec-row { margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--grid-soft); }
+  .dec-lab { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
+  .dec-lab b { display: block; color: var(--ink); font-weight: 600; }
+  .dec-out { min-height: 2.9em; margin: 0; font-size: 19px; line-height: 1.45; }
+  .dec-out .tk2 { white-space: pre-wrap; color: var(--seal); transition: color .8s; }
+  .dec-out .tk2.set { color: var(--ink); }
+  .dec-out .cur { display: inline-block; width: 2px; height: 1.05em; margin-left: 1px; vertical-align: -.15em; background: var(--seal); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .cache { display: flex; flex-wrap: wrap; gap: 3px; }
+  .cache i { width: 9px; height: 9px; border-radius: 2px; background: var(--rule); transition: background .25s; }
+  .cache i.p { background: var(--grid); opacity: .55; }
+  .cache i.g { background: var(--seal); }
+  .cache i.g.set { background: var(--ink); }
+  .weights { position: relative; border-radius: 4px; background: var(--grid-wash); overflow: hidden; }
+  .weights > span { position: relative; display: block; padding: 9px 12px; font-family: var(--mono); font-size: 12.5px; line-height: 1.3; color: var(--ink); }
+  .weights i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--grid-ink); opacity: .28; }
+  .weights i.sweep { animation: sweep var(--sweep, 180ms) linear; }
+  @keyframes sweep { from { width: 0; } to { width: 100%; } }
+  .dec-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; font-size: 13.5px; color: var(--muted); }
+  .dec-foot .num { color: var(--ink); }
+
+  .quant { margin-top: 28px; padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); }
+  .qgrid { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
+  .qgrid i { aspect-ratio: 1; border-radius: 3px; background: color-mix(in oklab, var(--grid-ink) var(--q), var(--sheet)); outline: none; }
+  .qgrid i:hover, .qgrid i:focus-visible { box-shadow: 0 0 0 2px var(--seal); }
+  .qtab { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .qtab td { padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .qtab td + td { text-align: right; font-family: var(--mono); font-size: 13px; }
+  .qtab tr:last-child td { border-bottom: 0; padding-top: 10px; font-weight: 600; }
+  .qtab .v { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+
+  /* storage */
+  .tree { margin: 0; padding: 22px 24px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--sheet); font-family: var(--mono); font-size: 13.5px; line-height: 2; overflow-x: auto; white-space: pre; }
+  .tree .d { color: var(--muted); }
+  .tree .f { color: var(--ink); font-weight: 600; }
+  .row { margin-top: 20px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 16px; padding: 18px 22px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); font-size: 14px; }
+  .row dt { font-family: var(--mono); font-size: 12.5px; color: var(--muted); padding-top: 2px; }
+  .row dd { margin: 0; overflow-wrap: anywhere; }
+  .js .row dd { color: var(--seal); opacity: 0; }
+  .js .row.in dd { opacity: 1; transition: opacity .3s calc(var(--i) * 110ms), color .9s ease calc(var(--i) * 110ms + .5s); color: var(--ink); }
+  .shots { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, .5fr); gap: 20px; align-items: start; margin-top: 64px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); }
+  .shots .clip { aspect-ratio: 1000 / 1150; overflow: hidden; border-radius: 10px; }
+  .shots .clip img { border-radius: 10px; }
+  .shots .clip2 { aspect-ratio: 1000 / 1010; overflow: hidden; border-radius: 10px; }
+  .shots .clip3 { aspect-ratio: 390 / 1159; overflow: hidden; border-radius: 10px; }
+  .shots figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .shots figcaption b { color: var(--ink); font-weight: 600; }
+
+  /* the line map */
+  .map { margin: 64px 0 0; padding: 20px 8px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); }
+  .map svg { display: block; width: 100%; overflow: visible; }
+  .map .ln { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .map .ln.main { stroke: var(--muted); }
+  .map .st { fill: var(--sheet); stroke: var(--ink); stroke-width: 3; transition: fill .2s; }
+  .map .st.lit { fill: var(--ink); }
+  .map .ix { fill: var(--sheet); stroke: var(--ink); stroke-width: 4; }
+  .map .ix.lit { fill: var(--grid-wash); }
+  .map text { font-family: var(--ui); font-size: 14.5px; font-weight: 600; fill: var(--ink); }
+  .map text.sub { font-size: 12.5px; font-weight: 400; fill: var(--muted); font-family: var(--mono); }
+  .map .pulse { stroke: var(--sheet); stroke-width: 3; }
+  .map figcaption { padding: 6px 14px 10px; font-size: 13.5px; color: var(--muted); }
+  .umem { display: grid; gap: 20px; }
+  .um { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); }
+  .um.one { border: 1.5px solid var(--ink); }
+  .um h3 { font-family: var(--ui); font-size: 15px; font-weight: 600; }
+  .um .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .um .pu { padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 6px; font-size: 13.5px; text-align: center; }
+  .um .links { position: relative; height: 28px; }
+  .um .links::before, .um .links::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
+  .um .links::before { left: calc(25% - 3px); }
+  .um .links::after { left: calc(75% + 3px); }
+  .um .mems { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .um .mem { display: flex; align-items: center; gap: 10px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--grid-wash); }
+  .um .mem .w { flex: none; padding: 6px 10px; border-radius: 4px; background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 600; }
+  .um .mem .w.dim { opacity: .6; }
+  .um .mem em { font-style: normal; font-size: 13px; color: var(--muted); }
+  .um p { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* close */
+  .close { padding: 120px 0 72px; border-top: 1.5px solid var(--ink); }
+  .close-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 40px 64px; margin-top: 40px; }
+  .close ul { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.7; }
+  .close ul li + li { margin-top: 6px; }
+  .close h3 { margin: 0 0 12px; font-family: var(--ui); font-size: 15px; font-weight: 600; }
+  .close .more { margin-top: 28px; font-size: 16px; }
+  footer { padding: 34px 0 56px; border-top: 1px dashed var(--grid-soft); font-size: 13.5px; color: var(--muted); }
+  footer p { max-width: 90ch; margin: 0; }
+  footer p + p { margin-top: 8px; }
+
+  @media (max-width: 1080px) {
+    .strokes small { display: none; }
+    .strokes a { padding: 4px; }
+  }
+  @media (max-width: 900px) {
+    :root { --gut: 20px; }
+    .hero-grid, .split, .split.rev, .close-grid { grid-template-columns: minmax(0, 1fr); }
+    .hero-grid { grid-template-areas: "h" "lede" "run"; }
+    .shots { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .shots figure:first-child { grid-column: 1 / -1; }
+    .sec { padding: 88px 0; }
+  }
+  @media (max-width: 640px) {
+    :root { --gut: 16px; }
+    .bar .wrap { height: 64px; gap: 10px; }
+    .mast b { display: none; }
+    .mast .cells { --c: 28px; }
+    .mast .cell .ch { font-size: 19px; }
+    .strokes { gap: 2px; margin: 0 auto 0 0; }
+    .strokes a { padding: 3px; }
+    .strokes .cell { --cell: 26px; }
+    .strokes .ch { font-size: 18px; }
+    .chip.gh { display: none; }
+    .hero { padding: 16px 0 80px; }
+    .hero-grid { margin-top: 48px; padding-top: 28px; }
+    .audio { gap: 12px; }
+    .play { width: 46px; height: 46px; }
+    .clock { display: none; }
+    .sec-head { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .sec-mark .cell { --cell: 64px; }
+    .sec { padding: 72px 0; }
+    .chart { padding: 18px 14px 12px; }
+    .cmd pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .dec-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .quant { grid-template-columns: minmax(0, 1fr); }
+    .qgrid { grid-template-columns: repeat(16, minmax(0, 1fr)); }
+    .qgrid i { width: auto; aspect-ratio: 1; height: auto; }
+    .shots { grid-template-columns: minmax(0, 1fr); }
+    .shots figure:last-child { max-width: 260px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="mast" href="#top" aria-label="朗读本, Read-aloud notebook. Back to the top">
+      <span class="cells" lang="zh" aria-hidden="true"><span class="cell"><span class="ch">朗</span></span><span class="cell"><span class="ch">读</span></span><span class="cell"><span class="ch">本</span></span></span>
+      <b>Read-aloud notebook</b>
+    </a>
+    <nav class="strokes" aria-label="How a sentence is built">
+      <a href="#zi" aria-label="字, Characters"><span class="cell" lang="zh"><span class="ch">字</span></span><small>Characters</small></a>
+      <a href="#yin" aria-label="音, Sounds"><span class="cell" lang="zh"><span class="ch">音</span></span><small>Sounds</small></a>
+      <a href="#sheng" aria-label="声, Voice"><span class="cell" lang="zh"><span class="ch">声</span></span><small>Voice</small></a>
+      <a href="#yi" aria-label="义, Meaning"><span class="cell" lang="zh"><span class="ch">义</span></span><small>Meaning</small></a>
+      <a href="#cun" aria-label="存, Kept"><span class="cell" lang="zh"><span class="ch">存</span></span><small>Kept</small></a>
+    </nav>
+    <div class="bar-act">
+      <button class="chip" id="theme" type="button">Dark mode</button>
+      <a class="chip gh" href="https://github.com/ImranSefat/read-aloud-notebook">Source</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" id="zi" data-stroke="0">
+    <div class="wrap">
+      <figure class="line" id="demo">
+        <div class="cells" id="demoCells" lang="zh" aria-label="明天我想去公园散步，你要不要一起来？"></div>
+        <div class="audio">
+          <button class="play" id="demoPlay" type="button" aria-label="Play the sentence">
+            <svg class="go" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6c0 .5.6.8 1 .5l9-5.8c.4-.3.4-.8 0-1.1l-9-5.8c-.4-.2-1 .1-1 .6z"/></svg>
+            <svg class="pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.6" height="12" rx="1"/><rect x="9.4" y="2" width="3.6" height="12" rx="1"/></svg>
+          </button>
+          <div class="wave" id="demoWave"></div>
+          <span class="clock" id="demoClock">0:00 / 0:05</span>
+        </div>
+        <p class="english" id="demoEn" lang="en">I want to go for a walk in the park tomorrow, would you like to come along?</p>
+        <figcaption>Voice Xiaobei <span lang="zh">晓蓓</span> at 1.0×. This clip took <b data-b="demoSynth">0.14 s</b> to make and the English <b data-b="demoTranslate">0.19 s</b>, on an <span data-b="chip">Apple M5 Pro</span>.</figcaption>
+      </figure>
+
+      <div class="hero-grid">
+        <h1>Type Chinese. Hear it, read it, keep it.</h1>
+        <p class="lede"><span lang="zh">朗读本</span> is a notebook for practising Mandarin out loud: it speaks every sentence you type, writes the pinyin over each character, adds the English a moment later and keeps it all, with models running on your Mac's own GPU.</p>
+        <div class="run">
+          <h2>Run it on your Mac</h2>
+          <div class="cmd">
+            <div class="cmd-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd">Copy</button></div>
+            <pre><code id="cmd"><span class="p">$ </span>git clone https://github.com/ImranSefat/read-aloud-notebook
+<span class="p">$ </span>cd read-aloud-notebook &amp;&amp; python3 -m venv .venv
+<span class="p">$ </span>.venv/bin/pip install --upgrade pip
+<span class="p">$ </span>.venv/bin/pip install -r requirements.txt
+<span class="p">$ </span>.venv/bin/python server.py</code></pre>
+          </div>
+          <p class="run-note">Then open <b>localhost:8765</b>. Needs an Apple Silicon Mac and Python 3.12. The first start downloads <b data-b="disk">2.1 GB</b> of models; after that it works offline.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="yin" data-stroke="1">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-mark" aria-hidden="true"><span class="cell" lang="zh"><span class="ch">音</span></span></div>
+        <div>
+          <h2>Two readings of one line</h2>
+          <p>Above each character the notebook writes its dictionary pinyin, so you can read along. The voice needs something closer to sound. Its text front end, misaki, splits the line into words with jieba, then spells each word as phonemes, with an arrow for the tone.</p>
+        </div>
+      </div>
+      <ol class="g2p" id="g2p" lang="zh" aria-label="The sentence split into words, each with its phonemes"></ol>
+      <ul class="legend-row" aria-label="Tone arrows">
+        <li><b>→</b>first tone, high and level</li>
+        <li><b>↗</b>second, rising</li>
+        <li><b>↓</b>third, low</li>
+        <li><b>↘</b>fourth, falling</li>
+      </ul>
+      <p class="note">The voice hears more than the pinyin row shows. <span lang="zh">不要</span> is written <i>bù yào</i> above the characters but spoken <span class="ph-inline" data-b="buyao">pu↗jau↘</span>, with the rising tone <span lang="zh">不</span> takes before a fourth tone. And jieba only guesses where words end: here it read <span lang="zh">一起来</span> as <span lang="zh">一 + 起来</span>.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="sheng" data-stroke="2">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-mark" aria-hidden="true"><span class="cell" lang="zh"><span class="ch">声</span></span></div>
+        <div>
+          <h2>A voice drawn in one pass</h2>
+          <p>The voice is Kokoro, a speech model with <span data-b="kParams">82 million</span> parameters that fits in <span data-b="kSize">0.33 GB</span>. It does not say one sound and then the next. It reads the whole line at once, decides how long every phoneme lasts and where its pitch and loudness go, then a vocoder draws all <span class="num" data-b="samples">124,080</span> samples of the waveform together on the GPU.</p>
+        </div>
+      </div>
+      <div class="split">
+        <div>
+          <ol class="pipe" id="pipe">
+            <li><b>Phonemes</b>from an alphabet of <span data-b="vocabK">178</span> sounds and tones</li>
+            <li><b>PL-BERT</b><span data-b="layersK">12</span> layers read the whole line at once</li>
+            <li><b>Prosody</b>length, pitch and loudness of each sound, in a voice given as <span data-b="style">128</span> numbers</li>
+            <li><b>Vocoder</b>iSTFTNet turns each step into <span data-b="hop">300</span> samples, every step in parallel</li>
+            <li><b>Audio</b><span data-b="rate">24,000</span> samples a second, saved as WAV</li>
+          </ol>
+          <div class="burst" id="burst" aria-hidden="true"></div>
+          <p class="burst-cap">The waveform of the sentence above, which comes out of the vocoder all at once rather than left to right.</p>
+        </div>
+        <figure class="chart" id="chartSpeech">
+          <h3 class="t">Seconds of speech, and the seconds it took to make them</h3>
+          <p class="sub">Seven sentences from 3 to 100 characters, voice Xiaobei, each made three times (median shown). Speech runs about <b data-b="xrt">36×</b> faster than it plays.</p>
+          <ul class="key"><li><i class="k1"></i>Length of the speech</li><li><i class="k2"></i>Time to make it</li></ul>
+          <div class="plot"></div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="yi" data-stroke="3">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-mark" aria-hidden="true"><span class="cell" lang="zh"><span class="ch">义</span></span></div>
+        <div>
+          <h2>Meaning, one token at a time</h2>
+          <p>The English comes from Qwen2.5-3B-Instruct, a language model with <span data-b="qParams">3.1 billion</span> parameters. Unlike the voice it writes in sequence: every token is a full pass through all <span data-b="layersQ">36</span> layers, and every pass reads every weight from memory. With weights that size, the speed limit is how fast memory can be read, not how fast the GPU can multiply.</p>
+        </div>
+      </div>
+      <div class="split rev">
+        <div>
+          <div class="decode" id="decode">
+            <div class="dec-row">
+              <span class="dec-lab"><b>Prompt</b>read in one pass</span>
+              <div>
+                <div class="cache" id="cache" aria-hidden="true"></div>
+                <p class="dec-foot" style="margin-top:10px"><span><span class="num" data-b="promptTokens">82</span> tokens: the instructions and the sentence. Each square is a token held in the cache.</span></p>
+              </div>
+            </div>
+            <div class="dec-row">
+              <span class="dec-lab"><b>Written</b>one token per pass</span>
+              <p class="dec-out" id="decOut" aria-live="off"></p>
+            </div>
+            <div class="dec-row">
+              <span class="dec-lab"><b>Weights read</b>on every pass</span>
+              <div class="weights" id="decW"><i></i><span><span data-b="qSize">1.7 GB</span>, all of it, every token</span></div>
+            </div>
+            <div class="dec-foot">
+              <span><span class="num" id="decCount">0 / 19</span> tokens</span>
+              <span>Shown <span data-b="slow">26</span>× slower than it ran</span>
+              <button class="chip" type="button" id="decReplay">Replay</button>
+            </div>
+          </div>
+        </div>
+        <div class="prose">
+          <p>So the model is stored at 4 bits per weight instead of 16. It reads its prompt at about <span class="num" data-b="prefill">2,000</span> tokens a second, then writes at <span class="num" data-b="tps">138</span>, which means pulling roughly <span data-b="bw">240 GB</span> of weights through the GPU every second. The <span data-b="tokens">19</span> tokens of this translation took <span data-b="demoTranslate">0.19 s</span>.</p>
+          <figure class="chart" id="chartLatency" style="margin-top:24px">
+            <h3 class="t">Time to translate, by sentence length</h3>
+            <p class="sub">Same seven sentences, best of two runs. The output grows with the input, so the time does too.</p>
+            <div class="plot"></div>
+          </figure>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="prose">
+          <h3>Four bits per weight</h3>
+          <p>Weights are stored in groups of <span data-b="group">64</span>. Each weight becomes a code from 0 to 15, and the group keeps one 16-bit scale and one 16-bit bias to turn the codes back into numbers. These are the first 64 weights of the model's first attention layer, exactly as stored. Hover one to decode it.</p>
+          <div class="quant">
+            <div class="qgrid" id="qgrid" role="group" aria-label="64 four-bit codes"></div>
+            <table class="qtab" id="qtab"></table>
+          </div>
+        </div>
+        <figure class="chart" id="chartSize">
+          <h3 class="t">How much each model weighs</h3>
+          <p class="sub">The 16-bit size of the translator is computed from its parameter count. The app never downloads it.</p>
+          <div class="plot"></div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="cun" data-stroke="4">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-mark" aria-hidden="true"><span class="cell" lang="zh"><span class="ch">存</span></span></div>
+        <div>
+          <h2>Kept on your disk, and nowhere else</h2>
+          <p>Each entry becomes one row in a SQLite file and one WAV file beside it, and stays until you delete it. Once both models are downloaded the server tells the Hugging Face library to stay offline, and it only answers on 127.0.0.1, your own machine.</p>
+        </div>
+      </div>
+      <div class="split">
+        <pre class="tree" aria-label="Where your data lives"><span class="f">data/</span>
+├─ <span class="f">history.db</span>     <span class="d">every entry, with its translation</span>
+├─ <span class="f">audio/</span>
+│  └─ <span class="f">3.wav</span>         <span class="d">24 kHz, 16-bit mono</span>
+└─ <span class="f">cache/</span>         <span class="d">common-word audio, safe to delete</span></pre>
+        <dl class="row" id="row" aria-label="The demo sentence as a row in history.db"></dl>
+      </div>
+      <div class="shots">
+        <figure>
+          <div class="clip"><img id="shotMain" src="screenshots/dark.png" data-light="screenshots/light.png" data-dark="screenshots/dark.png" width="2000" height="2868" loading="lazy" alt="The notebook: a text box with a Chinese sentence typed in, then three history entries shown as practice-grid characters with pinyin, an English translation and play, download and delete controls"></div>
+          <figcaption><b>Notebook.</b> Type, press Read aloud or ⌘↵, and the entry joins your history.</figcaption>
+        </figure>
+        <figure>
+          <div class="clip2"><img src="screenshots/words.png" data-light="screenshots/words-light.png" data-dark="screenshots/words.png" width="2000" height="2020" loading="lazy" alt="The common words tab: a grid of word tiles with pinyin, characters and English, one opened to show an example sentence and a usage note"></div>
+          <figcaption><b>1,000 common words.</b> Click one to hear it, with an example sentence.</figcaption>
+        </figure>
+        <figure>
+          <div class="clip3"><img src="screenshots/phone.png" data-light="screenshots/phone-light.png" data-dark="screenshots/phone.png" width="780" height="2318" loading="lazy" alt="The notebook at phone width, controls stacked and characters wrapping onto more rows"></div>
+          <figcaption><b>Narrow windows</b> work too.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="arch" data-stroke="5">
+    <div class="wrap">
+      <div class="sec-head" style="grid-template-columns:minmax(0,1fr)">
+        <div>
+          <h2>One Mac, one worker, one pool of memory</h2>
+          <p>The whole app is one Python process. A plain HTTP server answers the page, and every model job goes to a single MLX worker thread, because MLX expects a model to be loaded and used on the same thread. Speech and translation take turns on the GPU, and at these speeds a turn is a fraction of a second.</p>
+        </div>
+      </div>
+      <figure class="map" id="map">
+        <div class="mapsvg"></div>
+        <figcaption>One request: the page asks for speech, the worker makes it and saves the WAV, then the page asks for the English, which goes into the same history row.</figcaption>
+      </figure>
+
+      <div class="split rev">
+        <figure class="chart" id="chartTimeline" style="margin:0">
+          <h3 class="t">One sentence, from Read aloud to English on screen</h3>
+          <p class="sub">The demo sentence above, timed by the benchmark. The worker does one job at a time.</p>
+          <ul class="key"><li><i class="k3"></i>Making the speech</li><li><i class="k1"></i>Translating</li><li><i class="k1 ghost"></i>Audio playing</li><li><i class="k2 ln"></i>English on screen</li></ul>
+          <div class="plot"></div>
+        </figure>
+        <div class="prose">
+          <p>MLX builds each computation as a graph and runs it as Metal kernels on the GPU only when a result is needed. The very first clip after startup is slower, <span data-b="firstClip">0.60 s</span> against <span data-b="warmClip">0.09 s</span> once warm, while those kernels are prepared. Loading both models from disk took <span data-b="load">0.89 s</span>.</p>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="umem">
+          <div class="um">
+            <h3>A PC with a graphics card</h3>
+            <div class="chips"><span class="pu">CPU</span><span class="pu">GPU</span></div>
+            <div class="links" aria-hidden="true"></div>
+            <div class="mems">
+              <div class="mem"><span class="w">weights</span><em>RAM</em></div>
+              <div class="mem"><span class="w dim">copy</span><em>VRAM</em></div>
+            </div>
+            <p>Two memories. The weights are copied across the PCIe bus before the GPU can use them.</p>
+          </div>
+          <div class="um one">
+            <h3>Apple Silicon</h3>
+            <div class="chips"><span class="pu">CPU</span><span class="pu" data-b="gpu">20-core GPU</span></div>
+            <div class="links" aria-hidden="true"></div>
+            <div class="mem"><span class="w">weights</span><em>one pool of <span data-b="mem">48 GB</span>, shared</em></div>
+            <p>One memory. The models load once, and the GPU reads them where they are.</p>
+          </div>
+        </div>
+        <figure class="chart" id="chartMemory" style="margin:0">
+          <h3 class="t">Memory in use at the busiest moment</h3>
+          <p class="sub">Peak while speaking the 100-character paragraph and while translating it. The busiest moment used <span data-b="memShare">9.7%</span> of this Mac's <span data-b="mem">48 GB</span>.</p>
+          <ul class="key"><li><i class="k1"></i>Model weights, both models</li><li><i class="k2"></i>Working memory</li></ul>
+          <div class="plot"></div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="close" id="start" data-stroke="5">
+    <div class="wrap">
+      <h2>Start reading aloud</h2>
+      <div class="close-grid">
+        <div>
+          <div class="cmd">
+            <div class="cmd-head"><span>Terminal</span><button class="copy" type="button" data-copy="cmd2">Copy</button></div>
+            <pre><code id="cmd2"><span class="p">$ </span>git clone https://github.com/ImranSefat/read-aloud-notebook
+<span class="p">$ </span>cd read-aloud-notebook &amp;&amp; python3 -m venv .venv
+<span class="p">$ </span>.venv/bin/pip install --upgrade pip
+<span class="p">$ </span>.venv/bin/pip install -r requirements.txt
+<span class="p">$ </span>.venv/bin/python server.py</code></pre>
+          </div>
+          <p class="more">Setup, troubleshooting, where your data lives and the local API are all in the <a href="https://github.com/ImranSefat/read-aloud-notebook#readme">README</a>.</p>
+        </div>
+        <div>
+          <h3>You need</h3>
+          <ul>
+            <li>A Mac with Apple Silicon (M1 or later). MLX does not run on Intel Macs, Linux or Windows.</li>
+            <li>Python 3.12.</li>
+            <li><span data-b="disk">2.1 GB</span> of disk for the two models, downloaded once from Hugging Face.</li>
+          </ul>
+          <h3 style="margin-top:28px">Good to know</h3>
+          <ul>
+            <li>Translations are good for everyday sentences and unreliable for idioms and literary lines.</li>
+            <li>Pinyin is the dictionary reading of each character, without tone changes.</li>
+            <li>The server has no login. Keep it on your own machine.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Speech by <a href="https://huggingface.co/mlx-community/Kokoro-82M-bf16">Kokoro-82M</a>, translation by <a href="https://huggingface.co/mlx-community/Qwen2.5-3B-Instruct-4bit">Qwen2.5-3B-Instruct</a>, both run with <a href="https://github.com/ml-explore/mlx">MLX</a>. Characters set in <a href="https://github.com/lxgw/LxgwWenKai">LXGW WenKai</a> (SIL Open Font License).</p>
+    <p>Every number on this page was measured on an <span data-b="chip">Apple M5 Pro</span> (<span data-b="gpu">20-core GPU</span>, <span data-b="mem">48 GB</span>), macOS <span data-b="macos">26.7.3</span>, MLX <span data-b="mlx">0.32.5</span>, on <span data-b="date">2 December 2026</span>, by <code>scripts/benchmark.py</code>. Run it on your Mac to get your own.</p>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var B = window.BENCH;
+  var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NS = "http://www.w3.org/2000/svg";
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function sv(tag, attrs, parent) { var n = document.createElementNS(NS, tag); for (var k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+  function later(fn, ms) { return setTimeout(fn, still ? 0 : ms); }
+
+  /* ---------- theme ---------- */
+  var themeBtn = $("#theme"), shots = $$("img[data-light]");
+  function syncTheme() {
+    var dark = root.dataset.theme === "dark";
+    themeBtn.textContent = dark ? "Light mode" : "Dark mode";
+    shots.forEach(function (img) { var src = dark ? img.dataset.dark : img.dataset.light; if (img.getAttribute("src") !== src) img.src = src; });
+  }
+  themeBtn.addEventListener("click", function () {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("rab-theme", root.dataset.theme); } catch (e) {}
+    syncTheme();
+  });
+  syncTheme();
+
+  /* ---------- copy buttons ---------- */
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = $("#" + btn.dataset.copy).textContent.replace(/^\$ /gm, "");
+      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1600); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { btn.textContent = "Select and copy"; });
+      else btn.textContent = "Select and copy";
+    });
+  });
+
+  /* ---------- top bar and the stroke strip ---------- */
+  var bar = $("#bar"), strokes = $$(".strokes a"), secs = $$("[data-stroke]");
+  function spy() {
+    bar.classList.toggle("scrolled", scrollY > 8);
+    var line = innerHeight * 0.42, cur = 0;
+    secs.forEach(function (s) { if (s.getBoundingClientRect().top <= line) cur = +s.dataset.stroke; });
+    strokes.forEach(function (a, i) {
+      a.classList.toggle("now", i === cur);
+      a.classList.toggle("done", i < cur);
+      if (i === cur) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current");
+    });
+    secs.forEach(function (s) {
+      var k = +s.dataset.stroke;
+      s.classList.toggle("now", k === cur && k < 5);
+      s.classList.toggle("done", k < cur);
+    });
+  }
+  addEventListener("scroll", spy, { passive: true });
+  addEventListener("resize", spy);
+  spy();
+
+  if (!B) return; // data.js missing: the static page still reads fine
+
+  /* ---------- numbers from the benchmark ---------- */
+  var M = B.models, S = B.speech, T = B.translate, D = B.demo, H = B.hardware;
+  function med(a) { var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function secsFmt(n) { return (n < 1 ? n.toFixed(2) : n < 10 ? n.toFixed(1) : String(Math.round(n))) + " s"; }
+  function gb(b) { var g = b / 1e9; return (g < 1 ? g.toFixed(2) : g.toFixed(1)) + " GB"; }
+  function int(n) { return Math.round(n).toLocaleString("en-US"); }
+  var chars = Array.from(D.text).length;
+  var demoRun = T.runs.filter(function (r) { return r.chars === chars; })[0] || T.runs[0];
+  var tps = Math.round(med(T.runs.map(function (r) { return r.gen_tps; })));
+  var hop = M.speech.upsample_rates.reduce(function (a, b) { return a * b; }, 1) * M.speech.istft_hop;
+  var stepMs = 190, slow = Math.max(1, Math.round(stepMs / (1000 / demoRun.gen_tps)));
+  var words = D.words, phon = D.phonemes.split(" ");
+  var buyao = (function () { var i = 0, out = null; words.forEach(function (w) { if (!/[，。？！、,.?!]/.test(w)) { if (w === "不要") out = phon[i]; i++; } }); return out; })();
+  var warm = S.runs.filter(function (r) { return r.chars === 7; })[0] || S.runs[1];
+  var F = {
+    chip: H.chip,
+    gpu: H.gpu_cores ? H.gpu_cores + "-core GPU" : "GPU",
+    mem: H.memory_gb + " GB",
+    macos: H.macos,
+    mlx: H.mlx,
+    date: new Date(B.generated).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+    demoSynth: secsFmt(D.synth_s),
+    demoTranslate: secsFmt(D.translate_s),
+    xrt: Math.round(med(S.runs.map(function (r) { return r.audio_s / r.synth_s; }))) + "×",
+    tps: String(tps),
+    prefill: int(Math.round(med(T.runs.map(function (r) { return r.prompt_tps; })) / 100) * 100),
+    bw: Math.round(tps * M.translate.weight_bytes / 1e10) * 10 + " GB",
+    tokens: String(D.tokens.length),
+    promptTokens: String(demoRun.prompt_tokens),
+    kParams: Math.round(M.speech.params / 1e6) + " million",
+    kSize: gb(M.speech.weight_bytes),
+    qParams: (M.translate.params / 1e9).toFixed(1) + " billion",
+    qSize: gb(M.translate.weight_bytes),
+    layersK: String(M.speech.plbert_layers),
+    vocabK: String(M.speech.phoneme_vocab),
+    style: String(M.speech.style_dim),
+    hop: String(hop),
+    rate: int(D.sample_rate),
+    samples: int(D.duration_s * D.sample_rate),
+    layersQ: String(M.translate.layers),
+    group: String(M.translate.group_size),
+    disk: gb(M.speech.disk_bytes + M.translate.disk_bytes),
+    firstClip: secsFmt(B.first.clip_s),
+    warmClip: secsFmt(warm.synth_s),
+    load: secsFmt(B.load.speech_s + B.load.translate_s),
+    slow: String(slow),
+    buyao: buyao,
+    memShare: (Math.max(S.peak_bytes, T.peak_bytes) / (H.memory_gb * Math.pow(2, 30)) * 100).toFixed(1) + "%"
+  };
+  $$("[data-b]").forEach(function (n) { var v = F[n.dataset.b]; if (v != null) n.textContent = v; });
+
+  /* ---------- tooltip ---------- */
+  var tip = el("div", "tip"); tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
+  function place(e) {
+    var x, y;
+    if (e && e.clientX != null && e.type && e.type.indexOf("pointer") === 0) { x = e.clientX; y = e.clientY; }
+    else { var r = e.target.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top; }
+    tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, Math.max(8, x + 14)) + "px";
+    tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + "px";
+  }
+  function show(e, lines) {
+    tip.replaceChildren.apply(tip, lines.map(function (l, i) { return el(i ? "span" : "strong", null, l); }));
+    tip.classList.add("on");
+    place(e);
+  }
+  function hide() { tip.classList.remove("on"); }
+  function hit(node, lines, label) {
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("aria-label", label || lines.join(", "));
+    node.addEventListener("pointerenter", function (e) { show(e, lines); });
+    node.addEventListener("pointermove", place);
+    node.addEventListener("pointerleave", hide);
+    node.addEventListener("focus", function (e) { show(e, lines); });
+    node.addEventListener("blur", hide);
+  }
+
+  /* ---------- cells ---------- */
+  function cellNode(c) {
+    var kind = c.p ? "" : (/[A-Za-z0-9]/.test(c.c) || c.c.length > 1 ? " plain" : " mark");
+    var n = el("span", "cell" + kind);
+    n.append(el("span", "py", c.p), el("span", "ch", c.c));
+    return n;
+  }
+
+  /* ---------- hero: the sentence writes itself ---------- */
+  var demoCells = $("#demoCells");
+  demoCells.replaceChildren.apply(demoCells, D.cells.map(cellNode));
+  var heroCells = $$(".cell", demoCells);
+  var wave = $("#demoWave"), en = $("#demoEn"), clock = $("#demoClock"), playBtn = $("#demoPlay");
+
+  function wavePath(w, h, peaks, bw) {
+    var n = peaks.length, step = w / n, d = "";
+    for (var i = 0; i < n; i++) {
+      var x = (i + .5) * step, a = Math.max(1.2, peaks[i] * (h / 2 - bw));
+      d += "M" + x.toFixed(1) + " " + (h / 2 - a).toFixed(1) + "V" + (h / 2 + a).toFixed(1);
+    }
+    return d;
+  }
+  function drawWave() {
+    var w = wave.clientWidth, h = wave.clientHeight, step = w / D.peaks.length, bw = Math.max(1.4, Math.min(3, step * .55));
+    if (!w) return;
+    var base = sv("svg", { class: "base", width: w, height: h, viewBox: "0 0 " + w + " " + h, "aria-hidden": "true" });
+    sv("path", { d: wavePath(w, h, D.peaks, bw), "stroke-width": bw, "stroke-linecap": "round", fill: "none" }, base);
+    var played = el("div", "played"), top = base.cloneNode(true);
+    top.setAttribute("class", "top");
+    played.style.setProperty("--w", w + "px");
+    played.appendChild(top);
+    wave.replaceChildren(base, played);
+  }
+  drawWave();
+
+  function tokens(now) {
+    en.replaceChildren.apply(en, D.tokens.map(function (t) { return el("span", "tok", t); }));
+    $$(".tok", en).forEach(function (t, i) {
+      if (now) { t.classList.add("on", "set"); return; }
+      setTimeout(function () { t.classList.add("on"); setTimeout(function () { t.classList.add("set"); }, 650); }, i * 60);
+    });
+  }
+  function intro() {
+    if (still) {
+      heroCells.forEach(function (c) { c.classList.add("w", "set"); });
+      wave.classList.add("in", "settled");
+      tokens(true);
+      return;
+    }
+    en.textContent = "";
+    heroCells.forEach(function (c, i) {
+      setTimeout(function () { c.classList.add("w"); setTimeout(function () { c.classList.add("set"); }, 700); }, 300 + i * 85);
+    });
+    var t1 = 300 + heroCells.length * 85 + 150;
+    setTimeout(function () { wave.classList.add("in"); setTimeout(function () { wave.classList.add("settled"); }, 300); }, t1);
+    setTimeout(function () { tokens(false); }, t1 + 750);
+  }
+  intro();
+
+  // Which character is being spoken: spread each phrase across a voiced stretch of the waveform.
+  var spans = (function () {
+    var pk = D.peaks, n = pk.length, dt = D.duration_s / n, th = 0.06, on = pk.map(function (v) { return v > th; });
+    var a = on.indexOf(true), b = n - 1 - on.slice().reverse().indexOf(true);
+    var phrases = [[]];
+    D.cells.forEach(function (c, k) { if (c.p) phrases[phrases.length - 1].push(k); else if (phrases[phrases.length - 1].length) phrases.push([]); });
+    phrases = phrases.filter(function (p) { return p.length; });
+    var gaps = [], i = a;
+    while (i <= b) { if (!on[i]) { var j = i; while (j <= b && !on[j]) j++; gaps.push([i, j]); i = j; } else i++; }
+    gaps.sort(function (x, y) { return (y[1] - y[0]) - (x[1] - x[0]); });
+    var cuts = gaps.slice(0, phrases.length - 1).sort(function (x, y) { return x[0] - y[0]; });
+    var segs = [];
+    if (cuts.length === phrases.length - 1) {
+      var s = a;
+      cuts.forEach(function (c) { segs.push([s, c[0]]); s = c[1]; });
+      segs.push([s, b + 1]);
+    } else { phrases = [[].concat.apply([], phrases)]; segs = [[a, b + 1]]; }
+    var out = {};
+    phrases.forEach(function (p, pi) {
+      var s0 = segs[pi][0] * dt, s1 = segs[pi][1] * dt, len = (s1 - s0) / p.length;
+      p.forEach(function (k, j) { out[k] = [s0 + j * len, s0 + (j + 1) * len]; });
+    });
+    return out;
+  })();
+
+  var audio = new Audio(D.audio), raf = 0;
+  audio.preload = "none";
+  function mmss(t) { t = Math.max(0, t || 0); return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); }
+  clock.textContent = "0:00 / " + mmss(D.duration_s);
+  function tick() {
+    var t = audio.currentTime, d = audio.duration || D.duration_s, played = $(".played", wave);
+    if (played) played.style.width = (t / d * 100) + "%";
+    clock.textContent = mmss(t) + " / " + mmss(d);
+    heroCells.forEach(function (c, k) { var s = spans[k]; c.classList.toggle("say", !!s && !audio.paused && t >= s[0] && t < s[1]); });
+    if (!audio.paused) raf = requestAnimationFrame(tick);
+  }
+  playBtn.addEventListener("click", function () { if (audio.paused) audio.play(); else audio.pause(); });
+  audio.addEventListener("play", function () { playBtn.classList.add("playing"); playBtn.setAttribute("aria-label", "Pause"); raf = requestAnimationFrame(tick); });
+  audio.addEventListener("pause", function () { playBtn.classList.remove("playing"); playBtn.setAttribute("aria-label", "Play the sentence"); cancelAnimationFrame(raf); tick(); });
+  audio.addEventListener("ended", function () { audio.currentTime = 0; tick(); });
+
+  /* ---------- reveal sections once, as they arrive ---------- */
+  var once = new Map();
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      var fn = once.get(e.target);
+      if (fn) { once.delete(e.target); io.unobserve(e.target); fn(); }
+    });
+  }, { rootMargin: "0px 0px -18% 0px" });
+  function onView(node, fn) { if (!node) return; once.set(node, fn); io.observe(node); }
+
+  /* ---------- 音: words and phonemes ---------- */
+  var g2p = $("#g2p");
+  (function () {
+    var ci = 0, pi = 0;
+    words.forEach(function (w) {
+      var len = Array.from(w).length, cs = D.cells.slice(ci, ci + len), punct = cs.every(function (c) { return !c.p; });
+      ci += len;
+      var li = el("li", "w" + (punct ? " punct" : "")), row = el("div", "cells");
+      cs.forEach(function (c) { row.appendChild(cellNode(c)); });
+      var ph = punct ? "" : (phon[pi++] || "").replace(/[,.?!，。？！]+$/, "");
+      li.append(row, el("i", "brace"), el("span", "ph", ph));
+      if (ph) li.setAttribute("aria-label", w + ": " + ph);
+      g2p.appendChild(li);
+    });
+  })();
+  onView(g2p, function () {
+    $$(".w", g2p).forEach(function (w, i) {
+      later(function () { w.classList.add("in"); later(function () { w.classList.add("set"); }, 900); }, i * 150);
+    });
+  });
+
+  /* ---------- 声: the pipeline and the burst ---------- */
+  var pipe = $("#pipe"), burst = $("#burst");
+  function drawBurst() {
+    var w = burst.clientWidth, h = burst.clientHeight, pk = D.peaks, n = pk.length, step = w / n, bw = Math.max(1.4, Math.min(3, step * .55));
+    if (!w) return;
+    var svg = sv("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h });
+    for (var i = 0; i < n; i++) {
+      var x = (i + .5) * step, a = Math.max(1.2, pk[i] * (h / 2 - 2));
+      sv("path", { d: "M" + x.toFixed(1) + " " + (h / 2 - a).toFixed(1) + "V" + (h / 2 + a).toFixed(1), "stroke-width": bw, "stroke-linecap": "round" }, svg);
+    }
+    burst.replaceChildren(svg);
+  }
+  drawBurst();
+  onView(pipe, function () {
+    pipe.classList.add("run");
+    $$("li", pipe).forEach(function (li, i) { later(function () { li.classList.add("lit"); later(function () { li.classList.add("set"); }, 700); }, 200 + i * 480); });
+    later(function () { burst.classList.add("in"); }, 200 + 4 * 480);
+  });
+
+  /* ---------- charts ---------- */
+  function niceStep(max, count) {
+    var raw = max / count, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  }
+  function axisMax(max, count) { var s = niceStep(max, count); return { max: Math.ceil(max / s) * s, step: s }; }
+  function trim(n) { return String(+n.toFixed(2)); }
+  function barPath(x0, y, w, h) { // square at the baseline, 4px round at the data end
+    w = Math.max(w, 2);
+    var r = Math.min(4, w / 2, h / 2), x1 = x0 + w;
+    return "M" + x0 + " " + y + "H" + (x1 - r) + "Q" + x1 + " " + y + " " + x1 + " " + (y + r) + "V" + (y + h - r) + "Q" + x1 + " " + (y + h) + " " + (x1 - r) + " " + (y + h) + "H" + x0 + "Z";
+  }
+  function table(fig, head, rows) {
+    var d = el("details", "nums"), t = el("table"), tr = el("tr");
+    d.appendChild(el("summary", null, "Show the numbers"));
+    head.forEach(function (h) { tr.appendChild(el("th", null, h)); });
+    var thead = el("thead"); thead.appendChild(tr); t.appendChild(thead);
+    var tb = el("tbody");
+    rows.forEach(function (r) { var row = el("tr"); r.forEach(function (c) { row.appendChild(el("td", null, c)); }); tb.appendChild(row); });
+    t.appendChild(tb); d.appendChild(t); fig.appendChild(d);
+  }
+  var charts = [];
+  function chart(fig, draw) {
+    var host = $(".plot", fig), last = 0;
+    function run() { var w = host.clientWidth; if (w && w !== last) { last = w; host.replaceChildren(); draw(host, w); } }
+    charts.push(run);
+    run();
+  }
+  var ro = new ResizeObserver(function () { charts.forEach(function (f) { f(); }); });
+  $$(".chart .plot").forEach(function (p) { ro.observe(p); });
+
+  // Speech: paired bars on one time axis.
+  chart($("#chartSpeech"), function (host, W) {
+    var rows = S.runs, padL = 84, padR = 44, rowH = 42, padB = 26, x0 = padL;
+    var ax = axisMax(Math.max.apply(null, rows.map(function (r) { return r.audio_s; })), W < 420 ? 3 : 5);
+    var Hh = rows.length * rowH + padB, x = function (v) { return x0 + (W - padL - padR) * v / ax.max; };
+    var svg = sv("svg", { width: W, height: Hh, role: "img", "aria-label": "Bar chart: for each sentence, the length of the speech and the much shorter time it took to make it." }, host);
+    for (var t = 0; t <= ax.max + 1e-9; t += ax.step) {
+      sv("line", { x1: x(t), x2: x(t), y1: 0, y2: Hh - padB, class: t ? "gr" : "ax" }, svg);
+      sv("text", { x: x(t), y: Hh - 6, "text-anchor": "middle", class: "tk" }, svg).textContent = trim(t) + (t ? " s" : "");
+    }
+    rows.forEach(function (r, i) {
+      var y = i * rowH + 7;
+      sv("text", { x: padL - 12, y: y + 17, "text-anchor": "end", class: "lab" }, svg).textContent = r.chars + " chars";
+      sv("path", { d: barPath(x0, y, x(r.audio_s) - x0, 12), class: "f1" }, svg);
+      sv("path", { d: barPath(x0, y + 14, x(r.synth_s) - x0, 12), class: "f2" }, svg);
+      sv("text", { x: x(r.audio_s) + 8, y: y + 11, class: "dl" }, svg).textContent = Math.round(r.audio_s / r.synth_s) + "×";
+      hit(sv("rect", { x: 0, y: i * rowH, width: W, height: rowH, class: "hit" }, svg),
+        [secsFmt(r.audio_s) + " of speech", "made in " + secsFmt(r.synth_s), r.chars + " characters, " + Math.round(r.audio_s / r.synth_s) + "× faster than it plays"]);
+    });
+  });
+  table($("#chartSpeech"), ["Characters", "Speech", "Made in", "Faster by"], S.runs.map(function (r) {
+    return [String(r.chars), secsFmt(r.audio_s), secsFmt(r.synth_s), Math.round(r.audio_s / r.synth_s) + "×"];
+  }));
+
+  // Translation time by input length: one series, a line with markers.
+  chart($("#chartLatency"), function (host, W) {
+    var rows = T.runs, padL = 46, padR = 22, padT = 14, Hh = 236, padB = 44;
+    var xa = axisMax(Math.max.apply(null, rows.map(function (r) { return r.chars; })), 4);
+    var ya = axisMax(Math.max.apply(null, rows.map(function (r) { return r.wall_s; })), 4);
+    var x = function (v) { return padL + (W - padL - padR) * v / xa.max; }, y = function (v) { return padT + (Hh - padT - padB) * (1 - v / ya.max); };
+    var svg = sv("svg", { width: W, height: Hh, role: "img", "aria-label": "Line chart: translation time rises from " + secsFmt(rows[0].wall_s) + " for " + rows[0].chars + " characters to " + secsFmt(rows[rows.length - 1].wall_s) + " for " + rows[rows.length - 1].chars + "." }, host);
+    for (var t = 0; t <= ya.max + 1e-9; t += ya.step) {
+      sv("line", { x1: padL, x2: W - padR, y1: y(t), y2: y(t), class: t ? "gr" : "ax" }, svg);
+      sv("text", { x: padL - 8, y: y(t) + 4, "text-anchor": "end", class: "tk" }, svg).textContent = trim(t) + (t ? " s" : "");
+    }
+    for (var c = 0; c <= xa.max + 1e-9; c += xa.step) sv("text", { x: x(c), y: Hh - padB + 18, "text-anchor": "middle", class: "tk" }, svg).textContent = trim(c);
+    sv("text", { x: (padL + W - padR) / 2, y: Hh - 4, "text-anchor": "middle" }, svg).textContent = "Characters in the sentence";
+    sv("polyline", { points: rows.map(function (r) { return x(r.chars) + "," + y(r.wall_s); }).join(" "), fill: "none", class: "s2", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    var cross = sv("line", { y1: padT, y2: Hh - padB, class: "ax", opacity: 0 }, svg);
+    rows.forEach(function (r, i) {
+      sv("circle", { cx: x(r.chars), cy: y(r.wall_s), r: 4.5, class: "f2 ring" }, svg);
+      var prev = i ? x(rows[i - 1].chars) : padL, next = i < rows.length - 1 ? x(rows[i + 1].chars) : W - padR;
+      var a = (prev + x(r.chars)) / 2, b = (x(r.chars) + next) / 2;
+      var h = sv("rect", { x: i ? a : padL, y: padT, width: (i < rows.length - 1 ? b : W - padR) - (i ? a : padL), height: Hh - padT - padB, class: "hit" }, svg);
+      hit(h, [secsFmt(r.wall_s), r.chars + " characters in", r.gen_tokens + " tokens out at " + Math.round(r.gen_tps) + " a second"]);
+      h.addEventListener("pointerenter", function () { cross.setAttribute("x1", x(r.chars)); cross.setAttribute("x2", x(r.chars)); cross.setAttribute("opacity", 1); });
+      h.addEventListener("focus", function () { cross.setAttribute("x1", x(r.chars)); cross.setAttribute("x2", x(r.chars)); cross.setAttribute("opacity", 1); });
+      h.addEventListener("pointerleave", function () { cross.setAttribute("opacity", 0); });
+      h.addEventListener("blur", function () { cross.setAttribute("opacity", 0); });
+    });
+    var last = rows[rows.length - 1];
+    sv("text", { x: x(last.chars) - 10, y: y(last.wall_s) + 4, "text-anchor": "end", class: "dl" }, svg).textContent = secsFmt(last.wall_s);
+  });
+  table($("#chartLatency"), ["Characters", "Time", "Tokens out", "Tokens a second"], T.runs.map(function (r) {
+    return [String(r.chars), secsFmt(r.wall_s), String(r.gen_tokens), String(Math.round(r.gen_tps))];
+  }));
+
+  // Model sizes.
+  var sizes = [
+    { name: "Translator at 16 bits", sub: "computed", v: M.translate.bf16_bytes_derived, cls: "f1 ghost" },
+    { name: "Translator at 4 bits", sub: "what the app uses", v: M.translate.weight_bytes, cls: "f2" },
+    { name: "Speech model at 16 bits", sub: "what the app uses", v: M.speech.weight_bytes, cls: "f1" }
+  ];
+  chart($("#chartSize"), function (host, W) {
+    var padL = W < 460 ? 0 : 170, padR = 70, rowH = W < 460 ? 58 : 46, padB = 26, top = W < 460 ? 20 : 0;
+    var ax = axisMax(sizes[0].v / 1e9, 3), Hh = sizes.length * rowH + padB;
+    var x = function (v) { return padL + (W - padL - padR) * v / ax.max; };
+    var svg = sv("svg", { width: W, height: Hh, role: "img", "aria-label": "Bar chart of model sizes: translator " + gb(sizes[0].v) + " at 16 bits, " + gb(sizes[1].v) + " at 4 bits; speech model " + gb(sizes[2].v) + "." }, host);
+    for (var t = 0; t <= ax.max + 1e-9; t += ax.step) {
+      sv("line", { x1: x(t), x2: x(t), y1: 0, y2: Hh - padB, class: t ? "gr" : "ax" }, svg);
+      sv("text", { x: x(t), y: Hh - 6, "text-anchor": "middle", class: "tk" }, svg).textContent = trim(t) + (t ? " GB" : "");
+    }
+    sizes.forEach(function (s, i) {
+      var y = i * rowH + top + 10;
+      if (padL) {
+        sv("text", { x: padL - 12, y: y + 6, "text-anchor": "end", class: "lab" }, svg).textContent = s.name;
+        sv("text", { x: padL - 12, y: y + 21, "text-anchor": "end" }, svg).textContent = s.sub;
+      } else {
+        sv("text", { x: 0, y: y - 6, class: "lab" }, svg).textContent = s.name + ", " + s.sub;
+      }
+      sv("path", { d: barPath(x(0), y, x(s.v / 1e9) - x(0), 18), class: s.cls }, svg);
+      sv("text", { x: x(s.v / 1e9) + 8, y: y + 13, class: "dl" }, svg).textContent = gb(s.v);
+      hit(sv("rect", { x: 0, y: i * rowH, width: W, height: rowH, class: "hit" }, svg), [gb(s.v), s.name + ", " + s.sub]);
+    });
+  });
+  table($("#chartSize"), ["Model", "Weights"], sizes.map(function (s) { return [s.name + " (" + s.sub + ")", gb(s.v)]; }));
+
+  // One request on a timeline.
+  var tl = [
+    { lane: 0, a: 0, b: D.synth_s, cls: "f3", what: "Making the speech" },
+    { lane: 0, a: D.synth_s, b: D.synth_s + D.translate_s, cls: "f1", what: "Translating" },
+    { lane: 1, a: D.synth_s, b: D.synth_s + D.duration_s, cls: "f1 ghost", what: "Audio playing" }
+  ];
+  chart($("#chartTimeline"), function (host, W) {
+    var padL = 96, padR = 16, laneH = 52, padT = 30, padB = 26, Hh = padT + 2 * laneH + padB;
+    var ax = axisMax(D.synth_s + D.duration_s, W < 420 ? 3 : 6);
+    var x = function (v) { return padL + (W - padL - padR) * v / ax.max; };
+    var svg = sv("svg", { width: W, height: Hh, role: "img", "aria-label": "Timeline: speech ready at " + secsFmt(D.synth_s) + ", English on screen at " + secsFmt(D.synth_s + D.translate_s) + ", while the audio plays for " + secsFmt(D.duration_s) + "." }, host);
+    for (var t = 0; t <= ax.max + 1e-9; t += ax.step) {
+      sv("line", { x1: x(t), x2: x(t), y1: padT - 6, y2: Hh - padB, class: t ? "gr" : "ax" }, svg);
+      sv("text", { x: x(t), y: Hh - 6, "text-anchor": "middle", class: "tk" }, svg).textContent = trim(t) + (t ? " s" : "");
+    }
+    ["GPU worker", "Your ears"].forEach(function (n, i) { sv("text", { x: padL - 12, y: padT + i * laneH + 20, "text-anchor": "end", class: "lab" }, svg).textContent = n; });
+    tl.forEach(function (s) {
+      var y = padT + s.lane * laneH + 6;
+      sv("path", { d: "M" + x(s.a) + " " + y + "h" + Math.max(2, x(s.b) - x(s.a)) + "v20h-" + Math.max(2, x(s.b) - x(s.a)) + "z", class: s.cls }, svg);
+      hit(sv("rect", { x: x(s.a) - 4, y: y - 6, width: Math.max(16, x(s.b) - x(s.a) + 8), height: 32, class: "hit" }, svg),
+        [secsFmt(s.b - s.a), s.what + ", " + secsFmt(s.a) + " to " + secsFmt(s.b)]);
+    });
+    var done = D.synth_s + D.translate_s;
+    sv("line", { x1: x(done), x2: x(done), y1: padT - 10, y2: padT + 32, class: "s2", "stroke-width": 1.5 }, svg);
+    sv("text", { x: x(done) + 6, y: padT - 12, class: "dl" }, svg).textContent = "English on screen at " + secsFmt(done);
+  });
+  table($("#chartTimeline"), ["Step", "Starts", "Ends"], tl.map(function (s) { return [s.what, secsFmt(s.a), secsFmt(s.b)]; }));
+
+  // Memory at the busiest moment: weights plus working memory.
+  var kW = B.load.speech_resident, qW = B.load.both_resident - B.load.speech_resident;
+  var mem = [
+    { name: "Speaking", segs: [kW + qW, Math.max(0, S.peak_bytes - B.load.both_resident)] },
+    { name: "Translating", segs: [kW + qW, Math.max(0, T.peak_bytes - B.load.both_resident)] }
+  ];
+  var memNames = ["Model weights", "Working memory"], memCls = ["f1", "f2"];
+  chart($("#chartMemory"), function (host, W) {
+    var padL = 92, padR = 64, rowH = 46, padB = 26, Hh = mem.length * rowH + padB;
+    var total = function (m) { return m.segs.reduce(function (a, b) { return a + b; }, 0); };
+    var ax = axisMax(Math.max.apply(null, mem.map(total)) / 1e9, W < 420 ? 3 : 5);
+    var x = function (v) { return padL + (W - padL - padR) * v / ax.max; };
+    var svg = sv("svg", { width: W, height: Hh, role: "img", "aria-label": "Stacked bars: " + mem.map(function (m) { return m.name + " " + gb(total(m)); }).join(", ") + "." }, host);
+    for (var t = 0; t <= ax.max + 1e-9; t += ax.step) {
+      sv("line", { x1: x(t), x2: x(t), y1: 0, y2: Hh - padB, class: t ? "gr" : "ax" }, svg);
+      sv("text", { x: x(t), y: Hh - 6, "text-anchor": "middle", class: "tk" }, svg).textContent = trim(t) + (t ? " GB" : "");
+    }
+    mem.forEach(function (m, i) {
+      var y = i * rowH + 11, acc = 0;
+      sv("text", { x: padL - 12, y: y + 15, "text-anchor": "end", class: "lab" }, svg).textContent = m.name;
+      m.segs.forEach(function (v, k) {
+        var a = x(acc / 1e9), b = x((acc + v) / 1e9), last = k === m.segs.length - 1;
+        var w = Math.max(1, b - a - (last ? 0 : 2));
+        sv("path", { d: last ? barPath(a, y, w, 20) : "M" + a + " " + y + "h" + w + "v20h-" + w + "z", class: memCls[k] }, svg);
+        hit(sv("rect", { x: a, y: y - 6, width: Math.max(10, b - a), height: 32, class: "hit" }, svg), [gb(v), memNames[k] + ", " + m.name.toLowerCase()]);
+        acc += v;
+      });
+      sv("text", { x: x(acc / 1e9) + 8, y: y + 15, class: "dl" }, svg).textContent = gb(acc);
+    });
+  });
+  table($("#chartMemory"), ["", "Model weights", "Working memory", "Total"], mem.map(function (m) {
+    return [m.name].concat(m.segs.map(gb), [gb(m.segs.reduce(function (a, b) { return a + b; }, 0))]);
+  }));
+
+  /* ---------- 义: decoding, slowed down ---------- */
+  var cache = $("#cache"), decOut = $("#decOut"), decW = $("#decW i"), decCount = $("#decCount");
+  var nP = demoRun.prompt_tokens, nG = D.tokens.length, decTimer = 0;
+  for (var i = 0; i < nP + nG; i++) cache.appendChild(el("i"));
+  var sq = $$("i", cache);
+  decW.parentNode.style.setProperty("--sweep", stepMs + "ms");
+  function decode() {
+    clearTimeout(decTimer);
+    sq.forEach(function (s) { s.className = ""; });
+    decOut.replaceChildren();
+    decCount.textContent = "0 / " + nG;
+    if (still) {
+      sq.forEach(function (s, k) { s.className = k < nP ? "p" : "g set"; });
+      decOut.textContent = D.tokens.join("");
+      decCount.textContent = nG + " / " + nG;
+      return;
+    }
+    var cur = el("span", "cur");
+    decOut.appendChild(cur);
+    decTimer = setTimeout(function () {
+      sq.slice(0, nP).forEach(function (s) { s.className = "p"; });
+      var k = 0;
+      (function step() {
+        if (k >= nG) { cur.remove(); return; }
+        var t = el("span", "tk2", D.tokens[k]);
+        decOut.insertBefore(t, cur);
+        setTimeout(function () { t.classList.add("set"); }, 500);
+        var s = sq[nP + k]; s.className = "g"; setTimeout(function () { s.classList.add("set"); }, 500);
+        decW.classList.remove("sweep"); void decW.offsetWidth; decW.classList.add("sweep");
+        k++;
+        decCount.textContent = k + " / " + nG;
+        decTimer = setTimeout(step, stepMs);
+      })();
+    }, 500);
+  }
+  onView($("#decode"), decode);
+  $("#decReplay").addEventListener("click", decode);
+
+  /* ---------- 义: one real group of 4-bit weights ---------- */
+  var g = M.translate.group_example, qgrid = $("#qgrid");
+  g.codes.forEach(function (c, k) {
+    var cell = el("i");
+    cell.style.setProperty("--q", (12 + c * 5.8).toFixed(1) + "%");
+    var v = c * g.scale + g.bias;
+    hit(cell, ["code " + c, c + " × " + g.scale.toFixed(4) + " " + (g.bias < 0 ? "− " : "+ ") + Math.abs(g.bias).toFixed(4) + " = " + v.toFixed(4)], "Weight " + (k + 1) + ": code " + c + ", value " + v.toFixed(4));
+    qgrid.appendChild(cell);
+  });
+  var gs = M.translate.group_size, bits = gs * 4 + 32, qtab = $("#qtab");
+  [
+    [gs + " codes × 4 bits", "", gs * 4 + " bits"],
+    ["Scale", g.scale.toFixed(4), "16 bits"],
+    ["Bias", (g.bias < 0 ? "−" : "") + Math.abs(g.bias).toFixed(4), "16 bits"],
+    [bits + " bits ÷ " + gs + " weights", "", (bits / gs).toFixed(1) + " bits each"]
+  ].forEach(function (r) {
+    var tr = el("tr"), first = el("td", null, r[0]);
+    if (r[1]) first.append(" ", el("span", "v", r[1]));
+    tr.append(first, el("td", null, r[2]));
+    qtab.appendChild(tr);
+  });
+
+  /* ---------- 存: the row in history.db ---------- */
+  var rowEl = $("#row");
+  [["id", "3"], ["text", D.text], ["voice", D.voice], ["speed", "1.0"], ["duration", D.duration_s.toFixed(3)], ["created_at", B.generated.replace("+00:00", "Z")], ["translation", D.english]].forEach(function (f, k) {
+    var dd = el("dd", null, f[1]);
+    dd.style.setProperty("--i", k);
+    if (f[0] === "text") dd.lang = "zh";
+    rowEl.append(el("dt", null, f[0]), dd);
+  });
+  onView(rowEl, function () { rowEl.classList.add("in"); });
+
+  /* ---------- the line map ---------- */
+  var map = $("#map .mapsvg"), mapRun = null;
+  var ST = {
+    browser: { t: "Your browser", s: "localhost:8765" },
+    http: { t: "HTTP server", s: "127.0.0.1 only" },
+    worker: { t: "MLX worker", s: "one job at a time" },
+    kokoro: { t: "Kokoro-82M", s: "speech" },
+    wav: { t: "data/audio", s: "one WAV per entry" },
+    qwen: { t: "Qwen2.5-3B", s: "translation" },
+    db: { t: "history.db", s: "SQLite" }
+  };
+  function layout(W) {
+    if (W >= 640) {
+      var k = (W - 40) / 960, X = function (v) { return 20 + v * k; };
+      return {
+        h: 300, wide: true,
+        at: { browser: [X(40), 150], http: [X(270), 150], worker: [X(480), 150], kokoro: [X(700), 50], wav: [X(920), 50], qwen: [X(700), 250], db: [X(920), 250] },
+        lines: {
+          main: [[X(40), 150], [X(480), 150]],
+          speech: [[X(480), 150], [X(480) + 100, 50], [X(920), 50]],
+          translate: [[X(480), 150], [X(480) + 100, 250], [X(920), 250]]
+        },
+        label: { browser: "b", http: "b", worker: "b", kokoro: "a", wav: "a", qwen: "b", db: "b" }
+      };
+    }
+    return {
+      h: 560, wide: false,
+      at: { browser: [24, 24], http: [24, 112], worker: [24, 200], kokoro: [24, 290], wav: [24, 372], qwen: [54, 462], db: [54, 536] },
+      lines: {
+        main: [[24, 24], [24, 200]],
+        speech: [[24, 200], [24, 372]],
+        translate: [[24, 200], [54, 230], [54, 536]]
+      },
+      label: {}
+    };
+  }
+  function drawMap() {
+    var W = map.clientWidth; if (!W) return;
+    var L = layout(W), svg = sv("svg", { width: W, height: L.h, viewBox: "0 0 " + W + " " + L.h, role: "img", "aria-label": "Line map: browser, HTTP server and one MLX worker; from the worker a speech line to Kokoro and the WAV files, and a translation line to Qwen and history.db." });
+    map.replaceChildren(svg);
+    var pts = function (p) { return p.map(function (q) { return q.join(","); }).join(" "); };
+    sv("polyline", { points: pts(L.lines.translate), class: "ln s1" }, svg);
+    sv("polyline", { points: pts(L.lines.speech), class: "ln s3" }, svg);
+    sv("polyline", { points: pts(L.lines.main), class: "ln main" }, svg);
+    var nodes = {};
+    Object.keys(L.at).forEach(function (id) {
+      var p = L.at[id], ix = id === "worker";
+      nodes[id] = sv("circle", { cx: p[0], cy: p[1], r: ix ? 13 : 8, class: ix ? "ix" : "st" }, svg);
+      var tx, ty, anchor;
+      if (L.wide && ix) { tx = p[0] - 22; ty = p[1] + 34; anchor = "end"; } // clear of the branch lines
+      else if (L.wide) { tx = p[0]; ty = L.label[id] === "a" ? p[1] - 34 : p[1] + 34; anchor = "middle"; }
+      else { tx = 84; ty = p[1] - 2; anchor = "start"; }
+      var t1 = sv("text", { x: tx, y: ty, "text-anchor": anchor }, svg); t1.textContent = ST[id].t;
+      var t2 = sv("text", { x: tx, y: ty + 17, "text-anchor": anchor, class: "sub" }, svg); t2.textContent = ST[id].s;
+      if (L.wide && !ix) [t1, t2].forEach(function (t) { // keep labels inside the frame
+        var w = t.getComputedTextLength(), cx = Math.min(W - 6 - w / 2, Math.max(6 + w / 2, tx));
+        t.setAttribute("x", cx);
+      });
+    });
+    var pulse = sv("circle", { r: 7, class: "pulse", opacity: 0 }, svg);
+    return { L: L, nodes: nodes, pulse: pulse };
+  }
+  function along(poly, f) {
+    var segs = [], total = 0;
+    for (var i = 1; i < poly.length; i++) { var dx = poly[i][0] - poly[i - 1][0], dy = poly[i][1] - poly[i - 1][1], l = Math.hypot(dx, dy); segs.push(l); total += l; }
+    var d = f * total;
+    for (var j = 0; j < segs.length; j++) { if (d <= segs[j] || j === segs.length - 1) { var r = segs[j] ? Math.min(1, d / segs[j]) : 0; return [poly[j][0] + (poly[j + 1][0] - poly[j][0]) * r, poly[j][1] + (poly[j + 1][1] - poly[j][1]) * r]; } d -= segs[j]; }
+    return poly[poly.length - 1];
+  }
+  var mapState = drawMap(), mapVisible = false, mapLoop = 0;
+  function animateMap() {
+    if (still || !mapState) return;
+    var legs = [
+      { line: "main", cls: "f2", ms: 900, light: ["browser", "http", "worker"] },
+      { line: "speech", cls: "f2", ms: 1100, light: ["kokoro", "wav"] },
+      { line: "main", cls: "f2", ms: 900, light: ["browser", "http", "worker"] },
+      { line: "translate", cls: "f2", ms: 1100, light: ["qwen", "db"] }
+    ];
+    var li = 0, t0 = 0;
+    function frame(ts) {
+      if (!mapVisible) { mapRun = null; return; }
+      if (!t0) t0 = ts;
+      if (ts < t0) { mapRun = requestAnimationFrame(frame); return; }
+      var leg = legs[li], f = Math.min(1, (ts - t0) / leg.ms), poly = mapState.L.lines[leg.line];
+      var p = along(poly, f);
+      mapState.pulse.setAttribute("cx", p[0]); mapState.pulse.setAttribute("cy", p[1]);
+      mapState.pulse.setAttribute("class", "pulse " + leg.cls); mapState.pulse.setAttribute("opacity", 1);
+      leg.light.forEach(function (id, k) {
+        var at = (k + 1) / leg.light.length - .02, n = mapState.nodes[id];
+        n.classList.toggle("lit", f >= at && f < 1);
+      });
+      if (f >= 1) { li = (li + 1) % legs.length; t0 = ts + (li === 0 ? 1200 : 150); }
+      mapRun = requestAnimationFrame(frame);
+    }
+    mapRun = requestAnimationFrame(frame);
+  }
+  new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      mapVisible = e.isIntersecting;
+      if (mapVisible && !mapRun) animateMap();
+    });
+  }).observe($("#map"));
+  new ResizeObserver(function () {
+    var w = map.clientWidth;
+    if (w && w !== map._w) { map._w = w; mapState = drawMap(); }
+  }).observe(map);
+
+  /* ---------- redraw what depends on width ---------- */
+  var rw = 0;
+  addEventListener("resize", function () {
+    if (innerWidth === rw) return;
+    rw = innerWidth;
+    var pw = parseFloat(($(".played", wave) || {}).style ? $(".played", wave).style.width : 0) || 0;
+    drawWave(); drawBurst();
+    var played = $(".played", wave); if (played) played.style.width = pw + "%";
+  });
+})();
+</script>
+</body>
+</html>
